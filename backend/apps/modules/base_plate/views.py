@@ -12,13 +12,12 @@ from apps.core.models import CustomMaterials
 from apps.core.utils.module_helpers import (
     handle_design_request,
     trigger_async_design,
-    trigger_async_cad,
     trigger_async_report
 )
-from apps.core.utils.cad_helpers import generate_cad_models, get_default_sections
 
+from . import MODULE_ID
 from .service import BasePlateService
-from .adapter import create_from_input
+from .adapter import create_from_input, hollow_section_designations
 from apps.sections.options_merge import merge_user_sections_into_options
 from apps.core.utils.api_errors import error_response
 
@@ -70,6 +69,7 @@ class BasePlateViewSet(viewsets.ViewSet):
         try:
             data = {
                 'sectionDesignation': section_designation(),
+                'hollowSectionDesignation': hollow_section_designations(),
                 'profileList': ['Columns', 'Beams'],
                 'materialList': material_list(),
                 'anchorDiameterList': ANCHOR_DIAMETER_LIST,
@@ -87,10 +87,10 @@ class BasePlateViewSet(viewsets.ViewSet):
             logger.exception("Base plate options failed")
             return error_response('internal_error', str(exc), status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    @action(detail=False, methods=['post'], url_path='cad')
-    def cad(self, request):
+    @action(detail=False, methods=['post'], url_path='report/generate-initial')
+    def report_generate_initial(self, request):
         """
-        POST /api/modules/base-plate/cad/
-        Asynchronously runs CAD generation task.
+        POST /api/modules/base-plate/report/generate-initial/
+        Asynchronously runs LaTeX report generation task.
         """
-        return trigger_async_cad('base-plate', 'base-plate', BasePlateService, request)
+        return trigger_async_report('base-plate', 'base-plate', {'base-plate': MODULE_ID}, request)

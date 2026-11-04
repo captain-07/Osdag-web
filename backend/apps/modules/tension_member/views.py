@@ -12,10 +12,8 @@ from .registry import TensionMemberRegistry
 from apps.core.utils.module_helpers import (
     handle_design_request,
     trigger_async_design,
-    trigger_async_cad,
     trigger_async_report
 )
-from apps.core.utils.cad_helpers import generate_cad_models, get_default_sections
 from apps.core import catalog
 from apps.core.models import CustomMaterials
 from apps.core.api.design.report_customization_api import generate_initial_report_core
@@ -86,7 +84,7 @@ class TensionMemberViewSet(viewsets.ViewSet):
             '56', '63', '75', '80', '90', '100', '110', '120'
         ]
         section_profiles = ["Angles", "Back to Back Angles", "Star Angles", "Channels"]
-        bolt_hole_type_list = ["Standard", "Oversized", "Short Slotted", "Long Slotted"]
+        bolt_hole_type_list = ["Standard", "Over-sized"]
         bolt_type_list = ["Bearing Bolt", "Friction Grip Bolt"]
         bolt_slip_factor_list = ["0.3", "0.5"]
         design_method_list = ["Limit State Design", "Working Stress Design"]
@@ -137,11 +135,3 @@ class TensionMemberViewSet(viewsets.ViewSet):
         except Exception as exc:
             return error_response('internal_error', str(exc), status.HTTP_500_INTERNAL_SERVER_ERROR)
     
-    @action(detail=False, methods=['post'], url_path='(?P<submodule_slug>[^/.]+)/cad')
-    def cad(self, request, submodule_slug=None):
-        """
-        POST /api/modules/tension-member/{submodule_slug}/cad/
-        Asynchronously runs CAD generation task.
-        """
-        ServiceClass = TensionMemberRegistry.get_service_by_slug_or_404(submodule_slug, TENSION_MEMBER_ALLOWED_SLUGS)
-        return trigger_async_cad('tension-member', submodule_slug, ServiceClass, request)

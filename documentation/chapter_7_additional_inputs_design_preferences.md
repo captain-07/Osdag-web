@@ -54,7 +54,7 @@ The Additional Inputs modal displays configuration controls divided into tabs ba
 | **Connector** | Material grade selectors for plates, cleats, or splice components. |
 | **Cleat Angle** | Specific designation selector and material grades for cleat connectors. |
 | **Seated Angle Connection** | Detailing configurations for seated angle dimensions and mechanical properties (elastic modulus, Poisson's ratio). |
-| **Bolt** | Bolt hole types (Standard, Over-Sized), slip factor, and bolt tension types (Pre-tensioned, Non pre-tensioned). |
+| **Bolt** | Bolt hole types (Standard, Over-sized), slip factor, and bolt tension types (Pre-tensioned, Non pre-tensioned). |
 | **Base Plate** | Specific base plate steel grades and thickness list entries. |
 | **Stiffener/Shear Key** | Weld configurations and material selections for base plate stiffener sections. |
 | **Anchor Bolt** | Visual configurations for Anchor Bolts (Outer Column Flange - OCF, Inner Column Flange - ICF) including length, galvanization, and material grade. |
@@ -164,6 +164,8 @@ When a user clicks the **Defaults** button, Osdag-Web executes a two-phase reset
 ## 7.6 Global Preferences Schema Mapping
 
 The tabs displayed inside the Additional Inputs panel are mapped dynamically based on the active module name. This is driven by [designPrefModuleConfig.js](../frontend/src/modules/shared/config/designPrefModuleConfig.js):
+
+The section tabs show the selected section's properties. If the module's list is on "All" or holds several sections, the tab previews the first one, and picking another only changes what the tab shows. The design's list changes only from the input dock. The backend's `_SECTION_KEY_MAP` in `sync_merge.py` must return each module's section under the role its tab reads: tab 2 and the beam sections read `supported`, tab 0 reads `supporting`, and the cleat and seated angle tabs read `connector`.
 
 | Module Name | Tab IDs List | Displayed Tabs | Initial Tab |
 | :--- | :--- | :--- | :--- |

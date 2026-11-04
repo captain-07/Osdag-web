@@ -1,4 +1,4 @@
-import { useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { ModuleContext } from "../../../context/ModuleState";
 import { Input, Select } from "antd";
 import { STEEL_CONSTANTS, UNIT_LABELS } from "../constants/engineering";
@@ -38,6 +38,7 @@ const GenericSectionView = ({
   displayConfig,      // Configuration for fields and image
   onClearSection,     // Callback to clear parent state if needed
   onDesignationChange,// Callback when designation changes
+  syncReady = true,// False until the dialog's first sync has finished
 }) => {
   const {
     manageDesignPreferences,
@@ -56,6 +57,7 @@ const GenericSectionView = ({
   const [newDesignation, setNewDesignation] = useState("");
   const [detailsFromDb, setDetailsFromDb] = useState(true);
   const [lastPropDesignation, setLastPropDesignation] = useState("");
+  const defaultAppliedRef = useRef(false);
 
   const getDropdownOptions = useCallback(() => {
     const fullList =
@@ -84,12 +86,14 @@ const GenericSectionView = ({
   }, [safeSectionData]);
 
   useEffect(() => {
+    // A tab's own key comes first, and only angle tabs may use the connection's angle.
+    const isAngleTab = displayConfig.designationKey === "Designation";
     const resolved =
+      inputs?.[displayConfig.designationKey] ||
       inputs?.section_designation ||
       inputs?.member_designation ||
-      inputs?.cleat_section ||
-      inputs?.seated_section ||
-      inputs?.[displayConfig.designationKey] ||
+      inputs?.supported_designation ||
+      (isAngleTab ? inputs?.cleat_section || inputs?.seated_section : "") ||
       "";
 
     let desigStr;
@@ -103,7 +107,12 @@ const GenericSectionView = ({
       const opts = getDropdownOptions();
       if (opts.length > 0) {
         desigStr = opts[0];
-        onDesignationChange?.(desigStr);
+        // Wait for the first sync, which would otherwise cancel this request. The default is only
+        // shown: it must not replace an "All" selection in the design inputs.
+        if (syncReady && !defaultAppliedRef.current) {
+          defaultAppliedRef.current = true;
+          onDesignationChange?.(desigStr, { preview: true });
+        }
       }
     }
 
@@ -111,7 +120,7 @@ const GenericSectionView = ({
       setDesignationStr(desigStr);
       setLastPropDesignation(desigStr);
     }
-  }, [inputs, displayConfig.designationKey, beamList, columnList, angleList, channelList, getDropdownOptions, onDesignationChange, lastPropDesignation]);
+  }, [inputs, displayConfig.designationKey, beamList, columnList, angleList, channelList, getDropdownOptions, onDesignationChange, lastPropDesignation, syncReady]);
 
 
   const materialKey = sectionType === 'supporting' ? 'supporting_material' : 'supported_material';
@@ -149,6 +158,7 @@ const GenericSectionView = ({
 
   const handleClearSectionTab = () => {
     onClearSection?.();
+    setDesignationStr("");
     setNewDesignation("");
     setDetailsFromDb(false);
     setDesignPrefInputs((prev) => ({
@@ -272,7 +282,8 @@ const GenericSectionView = ({
             ) : (
               <div className="flex flex-col gap-[5px]">
                 <Select
-                  value={designationStr}
+                  value={designationStr || undefined}
+                  placeholder="Select designation"
                   onChange={(val) => {
                     setDesignationStr(val);
                     setDetailsFromDb(true);
