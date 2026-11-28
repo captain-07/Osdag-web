@@ -1,7 +1,5 @@
 from apps.core.utils import (
-    validate_arr, validate_num, validate_string,
-    MissingKeyError, InvalidInputTypeError,
-    contains_keys, custom_list_validation, float_able, int_able, is_yes_or_no, validate_list_type,
+    InvalidInputTypeError,
     write_stl, build_raw_output_dict
 )
 from ...shared import setup_for_cad  # Use moment_connection shared utilities
@@ -10,18 +8,21 @@ from OCC.Core import BRepTools
 from OCC.Core.TopoDS import TopoDS_Compound
 from OCC.Core.BRep import BRep_Builder
 from OCC.Core.Message import Message_ProgressRange
-from OCC.Core.STEPControl import STEPControl_Writer, STEPControl_AsIs
-from OCC.Core.IGESControl import IGESControl_Writer
-from osdag_core.custom_logger import CustomLogger
 # Will log a lot of unnessecary data.
 from osdag_core.design_type.connection.beam_column_end_plate import BeamColumnEndPlate
-import sys
 import os
-import typing
 import traceback
 import logging
 import json
-from typing import Dict, Any, List
+from typing import Dict, Any
+from osdag_core.Common import (
+    KEY_ENDPLATE_TYPE,
+)
+from apps.core.web_keys import (
+    WEB_BEAM_FLANGETHICKNESS,
+    WEB_BEAM_WEBTHICKNESS,
+    WEB_DETAILING_MIDDLEBOLTS,
+)
 
 # Configure logger
 logger = logging.getLogger(__name__)
@@ -40,227 +41,12 @@ logger.addHandler(c_handler)
 logger.addHandler(f_handler)
 
 # Suppress output when necessary
-def get_required_keys() -> List[str]:
-    return [
-        "Bolt.Bolt_Hole_Type",
-        "Bolt.Diameter",
-        "Bolt.Grade",
-        "Bolt.Slip_Factor",
-        "Bolt.TensionType",
-        "Bolt.Type",
-        "Connectivity",
-        "EndPlateType",
-        "Connector.Material",
-        "Design.Design_Method",
-        "Detailing.Corrosive_Influences",
-        "Detailing.Edge_type",
-        "Detailing.Gap",
-        "Load.Axial",
-        "Load.Shear",
-        "Load.Moment",
-        "Material",
-        "Member.Supported_Section.Designation",
-        "Member.Supported_Section.Material",
-        "Member.Supporting_Section.Designation",
-        "Member.Supporting_Section.Material",
-        "Module",
-        "Weld.Fab",
-        "Weld.Material_Grade_OverWrite",
-        "Weld.Type",
-        "Connector.Plate.Thickness_List",
-    ]
+from .schema import BeamColumnEndPlateInput
 
 
 def validate_input(input_values: Dict[str, Any]) -> None:
-    """Validate type for all values in design dict. Raise error when invalid"""
-
-    # Check if all required keys exist
-    required_keys = get_required_keys()
-    # Check if input_values contains all required keys.
-    missing_keys = contains_keys(input_values, required_keys)
-    if missing_keys != None:  # If keys are missing.
-        # Raise error for the first missing key.
-        raise MissingKeyError(missing_keys[0])
-
-    # Validate key types one by one:
-
-    # Validate Bolt.Bolt_Hole_Type.
-    # Check if Bolt.Bolt_Hole_Type is a string.
-    if not isinstance(input_values["Bolt.Bolt_Hole_Type"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError("Bolt.Bolt_Hole_Type", "str")
-
-     # Validate Bolt.Diameter.
-    bolt_diameter = input_values["Bolt.Diameter"]
-    if (not isinstance(bolt_diameter, list)  # Check if Bolt.Diameter is a list.
-            # Check if all items in Bolt.Diameter are str.
-            or not validate_list_type(bolt_diameter, str)
-            or not custom_list_validation(bolt_diameter, int_able)):  # Check if all items in Bolt.Diameter can be converted to int.
-        # If any of these conditions fail, raise error.
-        raise InvalidInputTypeError(
-            "Bolt.Diameter", "non empty List[str] where all items can be converted to int")
-
-    # Validate Bolt.Grade
-    bolt_grade = input_values["Bolt.Grade"]
-    if (not isinstance(bolt_grade, list)  # Check if Bolt.Grade is a list.
-            # Check if all items in Bolt.Grade are str.
-            or not validate_list_type(bolt_grade, str)
-            or not custom_list_validation(bolt_grade, float_able)):  # Check if all items in Bolt.Grade can be converted to float.
-        # If any of these conditions fail, raise error.
-        raise InvalidInputTypeError(
-            "Bolt.Grade", "non empty List[str] where all items can be converted to float")
-
-    # Validate Bolt.Slip_Factor
-    bolt_slipfactor = input_values["Bolt.Slip_Factor"]
-    if (not isinstance(bolt_slipfactor, str)  # Check if Bolt.Slip_Factor is a string.
-            or not float_able(bolt_slipfactor)):  # Check if Bolt.Slip_Factor can be converted to float.
-        # If any of these conditions fail, raise error.
-        raise InvalidInputTypeError(
-            "Bolt.Slip_Factor", "str where str can be converted to float")
-
-    # Validate Bolt.TensionType
-    # Check if Bolt.TensionType is a string.
-    if not isinstance(input_values["Bolt.TensionType"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError("Bolt.TensionType", "str")
-
-    # Validate Bolt.Type
-    # Check if Bolt.Type is a string.
-    if not isinstance(input_values["Bolt.Type"], str):
-        raise InvalidInputTypeError("Bolt.Type", "str")  # If not, raise error.
-
-    # Validate Connectivity
-    # Check if Connectivity is a string.
-    if not isinstance(input_values["Connectivity"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError("Connectivity", "str")
-
-    # Validate EndPlateType
-    # Check if EndPlateType is a string.
-    if not isinstance(input_values["EndPlateType"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError("EndPlateType", "str")
-
-    # Validate Connector.Material
-    # Check if Connector.Material is a string.
-    if not isinstance(input_values["Connector.Material"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError("Connector.Material", "str")
-
-    # Validate Design.Design_Method
-    # Check if Design.Design_Method is a string.
-    if not isinstance(input_values["Design.Design_Method"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError("Design.Design_Method", "str")
-
-    # Validate Detailing.Corrosive_Influences
-    # Check if Detailing.Corrosive_Influences is 'Yes' or 'No'.
-    if not is_yes_or_no(input_values["Detailing.Corrosive_Influences"]):
-        # If not, raise error.
-        raise InvalidInputTypeError(
-            "Detailing.Corrosive_Influences", "'Yes' or 'No'")
-
-    # Validate Detailing.Edge_type
-    # Check if Detailing.Edge_type is a string.
-    if not isinstance(input_values["Detailing.Edge_type"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError("Detailing.Edge_type", "str")
-
-    # Validate Detailing.Gap
-    detailing_gap = input_values["Detailing.Gap"]
-    if (not isinstance(detailing_gap, str)  # Check if Detailing.Gap is a string.
-            or not int_able(detailing_gap)):  # Check if Detailing.Gap can be converted to int.
-        # If any of these conditions fail, raise error.
-        raise InvalidInputTypeError(
-            "Detailing.Gap", "str where str can be converted to int")
-
-    # Validate Load.Axial
-    load_axial = input_values["Load.Axial"]
-    if (not isinstance(load_axial, str)  # Check if Load.Axial is a string.
-            or not int_able(load_axial)):  # Check if Load.Axial can be converted to int.
-        # If any of these conditions fail, raise error.
-        raise InvalidInputTypeError(
-            "Load.Axial", "str where str can be converted to int")
-
-    # Validate Load.Shear
-    load_shear = input_values["Load.Shear"]
-    if (not isinstance(load_shear, str)  # Check if Load.Shear is a string.
-            or not int_able(load_shear)):  # Check if Load.Shear can be converted to int.
-        # If any of these conditions fail, raise error.
-        raise InvalidInputTypeError(
-            "Load.Shear", "str where str can be converted to int")
-
-    # Validate Load.Moment
-    load_moment = input_values["Load.Moment"]
-    if (not isinstance(load_moment, str)  # Check if Load.Moment is a string.
-            or not int_able(load_moment)):  # Check if Load.Moment can be converted to int.
-        # If any of these conditions fail, raise error.
-        raise InvalidInputTypeError(
-            "Load.Moment", "str where str can be converted to int")
-
-    # Validate Material
-    # Check if Material is a string.
-    if not isinstance(input_values["Material"], str):
-        raise InvalidInputTypeError("Material", "str")  # If not, raise error.
-
-    # Validate Member.Supported_Section.Designation
-    # Check if Member.Supported_Section.Designation is a string.
-    if not isinstance(input_values["Member.Supported_Section.Designation"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError(
-            "Member.Supported_Section.Designation", "str")
-
-    # Validate Member.Supported_Section.Material
-    # Check if Member.Supported_Section.Material is a string.
-    if not isinstance(input_values["Member.Supported_Section.Material"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError("Member.Supported_Section.Material", "str")
-
-    # Validate Member.Supporting_Section.Designation
-    # Check if Member.Supporting_Section.Designation is a string.
-    if not isinstance(input_values["Member.Supporting_Section.Designation"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError(
-            "Member.Supporting_Section.Designation", "str")
-
-    # Validate Member.Supporting_Section.Material
-    # Check if Member.Supporting_Section.Material is a string.
-    if not isinstance(input_values["Member.Supporting_Section.Material"], str):
-        # If not, raise error.
-        raise InvalidInputTypeError(
-            "Member.Supporting_Section.Material", "str")
-
-    # Validate Module
-    # Check if Module is a string.
-    if not isinstance(input_values["Module"], str):
-        raise InvalidInputTypeError("Module", "str")  # If not, raise error.
-
-    # Validate Weld.Fab
-    # Check if Weld.Fab is a string.
-    if not isinstance(input_values["Weld.Fab"], str):
-        raise InvalidInputTypeError("Weld.Fab", "str")  # If not, raise error.
-
-    # Validate Weld.Type
-    # Check if Weld.Type is a string.
-    if not isinstance(input_values["Weld.Type"], str):
-        raise InvalidInputTypeError("Weld.Type", "str")  # If not, raise error.
-
-    # Validate Weld.Material_Grade_OverWrite
-    weld_materialgradeoverwrite = input_values["Weld.Material_Grade_OverWrite"]
-    if (not isinstance(weld_materialgradeoverwrite, str)  # Check if Weld.Material_Grade_OverwWite is a string.
-            or not int_able(weld_materialgradeoverwrite)):  # Check if Weld.Material_Grade_OverWrite can be converted to int.
-        # If any of these conditions fail, raise error.
-        raise InvalidInputTypeError(
-            "Weld.Material_Grade_OverWrite", "str where str can be converted to int.")
-
-    # Validate Connector.Plate.Thickness_List
-    connector_plate_thicknesslist = input_values["Connector.Plate.Thickness_List"]
-    if (not isinstance(connector_plate_thicknesslist, list)  # Check if Connector.Plate.Thickness_List is a list.
-            # Check if all items in Connector.Plate.Thickness_List are str.
-            or not validate_list_type(connector_plate_thicknesslist, str)
-            or not custom_list_validation(connector_plate_thicknesslist, int_able)):  # Check if all items in Connector.Plate.Thickness_List can be converted to int.
-        raise InvalidInputTypeError(
-            "Connector.Plate.Thickness_List", "List[str] where all items can be converted to int")
+    """Raise ValidationError naming every bad key. The HTTP request path runs the same model."""
+    BeamColumnEndPlateInput.validate_request(input_values)
 
 
 def create_module() -> BeamColumnEndPlate:
@@ -371,10 +157,10 @@ def generate_output(input_values: Dict[str, Any]) -> Dict[str, Any]:
         # via output_values()/detailing() as TextBox rows on osdag_core's side)
         try:
             extra_keys = {
-                "Beam.WebThickness":    ("Beam Web Thickness (mm)",    getattr(module, "beam_tw", None)),
-                "Beam.FlangeThickness": ("Beam Flange Thickness (mm)", getattr(module, "beam_tf", None)),
-                "EndPlateType":         ("End Plate Type",             getattr(module, "endplate_type", None)),
-                "Detailing.MiddleBolts": ("Middle Bolt Row (0/1)",     getattr(module, "bolt_row_web", None)),
+                WEB_BEAM_WEBTHICKNESS:    ("Beam Web Thickness (mm)",    getattr(module, "beam_tw", None)),
+                WEB_BEAM_FLANGETHICKNESS: ("Beam Flange Thickness (mm)", getattr(module, "beam_tf", None)),
+                KEY_ENDPLATE_TYPE:         ("End Plate Type",             getattr(module, "endplate_type", None)),
+                WEB_DETAILING_MIDDLEBOLTS: ("Middle Bolt Row (0/1)",     getattr(module, "bolt_row_web", None)),
             }
             for key, (label, val) in extra_keys.items():
                 if val is not None:

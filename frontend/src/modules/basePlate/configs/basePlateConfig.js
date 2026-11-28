@@ -1,21 +1,92 @@
 import { UI_STRINGS } from '../../../constants/UIStrings';
 
 import { validateRequiredFields } from '../../shared/utils/validation';
-import { KEY_DISP_BASE_PLATE } from "../../../constants/generated/coreKeys";
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from '../../shared/config/prefCoreKeys';
+import {
+  KEY_AXIAL,
+  KEY_AXIAL_BP,
+  KEY_AXIAL_TENSION_BP,
+  KEY_CONN,
+  KEY_DIA_ANCHOR_ICF,
+  KEY_DIA_ANCHOR_OCF,
+  KEY_DISP_BASE_PLATE,
+  KEY_END_CONDITION,
+  KEY_GRD_ANCHOR_ICF,
+  KEY_GRD_ANCHOR_OCF,
+  KEY_GRD_FOOTING,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_MOMENT_MAJOR,
+  KEY_MOMENT_MINOR,
+  KEY_SECSIZE,
+  KEY_SEC_MATERIAL,
+  KEY_SHEAR_MAJOR,
+  KEY_SHEAR_MINOR,
+  KEY_TYP_ANCHOR,
+  KEY_WELD_TYPE,
+  KEY_BASE_PLATE_MATERIAL,
+  KEY_ST_KEY_MATERIAL,
+  KEY_DP_DESIGN_BASE_PLATE,
+  KEY_DP_ANCHOR_BOLT_FRICTION,
+  KEY_DP_ANCHOR_BOLT_DESIGNATION_OCF,
+  KEY_DP_ANCHOR_BOLT_TYPE_OCF,
+  KEY_DP_ANCHOR_BOLT_GALVANIZED_OCF,
+  KEY_DP_ANCHOR_BOLT_HOLE_TYPE_OCF,
+  KEY_DP_ANCHOR_BOLT_LENGTH_OCF,
+  KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_OCF,
+  KEY_DP_ANCHOR_BOLT_DESIGNATION_ICF,
+  KEY_DP_ANCHOR_BOLT_TYPE_ICF,
+  KEY_DP_ANCHOR_BOLT_GALVANIZED_ICF,
+  KEY_DP_ANCHOR_BOLT_HOLE_TYPE_ICF,
+  KEY_DP_ANCHOR_BOLT_LENGTH_ICF,
+  KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_ICF,
+  KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
+  KEY_DP_DETAILING_EDGE_TYPE,
+  KEY_DP_DESIGN_METHOD,
+  KEY_DP_WELD_FAB,
+  KEY_DP_WELD_MATERIAL_G_O,
+} from "../../../constants/generated/coreKeys";
+// The Additional Inputs the request carries: the request key, then the form fields that hold it
+// (the first one with a value wins). The Weld, Detailing and Design tabs save under both their
+// own field name and the core key. A pref that was never saved is not sent, so the backend
+// keeps its own default for it.
+const SAVED_PREFS = [
+  [KEY_SEC_MATERIAL, "supporting_material"],
+  [KEY_BASE_PLATE_MATERIAL, KEY_BASE_PLATE_MATERIAL],
+  [KEY_ST_KEY_MATERIAL, KEY_ST_KEY_MATERIAL],
+  [KEY_DP_ANCHOR_BOLT_DESIGNATION_OCF, KEY_DP_ANCHOR_BOLT_DESIGNATION_OCF],
+  [KEY_DP_ANCHOR_BOLT_GALVANIZED_OCF, KEY_DP_ANCHOR_BOLT_GALVANIZED_OCF],
+  [KEY_DP_ANCHOR_BOLT_HOLE_TYPE_OCF, KEY_DP_ANCHOR_BOLT_HOLE_TYPE_OCF],
+  [KEY_DP_ANCHOR_BOLT_LENGTH_OCF, KEY_DP_ANCHOR_BOLT_LENGTH_OCF],
+  [KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_OCF, KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_OCF],
+  [KEY_DP_ANCHOR_BOLT_DESIGNATION_ICF, KEY_DP_ANCHOR_BOLT_DESIGNATION_ICF],
+  [KEY_DP_ANCHOR_BOLT_GALVANIZED_ICF, KEY_DP_ANCHOR_BOLT_GALVANIZED_ICF],
+  [KEY_DP_ANCHOR_BOLT_HOLE_TYPE_ICF, KEY_DP_ANCHOR_BOLT_HOLE_TYPE_ICF],
+  [KEY_DP_ANCHOR_BOLT_LENGTH_ICF, KEY_DP_ANCHOR_BOLT_LENGTH_ICF],
+  [KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_ICF, KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_ICF],
+  [KEY_DP_ANCHOR_BOLT_FRICTION, KEY_DP_ANCHOR_BOLT_FRICTION],
+  [KEY_DP_WELD_FAB, KEY_DP_WELD_FAB, "weld_fab"],
+  [KEY_DP_WELD_MATERIAL_G_O, KEY_DP_WELD_MATERIAL_G_O, "weld_material_grade"],
+  [KEY_DP_DETAILING_EDGE_TYPE, KEY_DP_DETAILING_EDGE_TYPE, "detailing_edge_type"],
+  [KEY_DP_DETAILING_CORROSIVE_INFLUENCES, KEY_DP_DETAILING_CORROSIVE_INFLUENCES, "detailing_corr_status"],
+  [KEY_DP_DESIGN_METHOD, KEY_DP_DESIGN_METHOD, "design_method"],
+  [KEY_DP_DESIGN_BASE_PLATE, KEY_DP_DESIGN_BASE_PLATE],
+];
+
+const savedPrefs = (inputs) => {
+  const body = {};
+  for (const [requestKey, ...fields] of SAVED_PREFS) {
+    const value = fields.map((field) => inputs[field]).find((v) => v !== undefined && v !== null && v !== "");
+    if (value !== undefined) body[requestKey] = value;
+  }
+  return body;
+};
+
 export const basePlateConfig = {
   sessionName: "Base Plate",
   designType: KEY_DISP_BASE_PLATE,
   cameraKey: "BasePlateConnection",
   cadOptions: ["Model", "Column", "Plate", "Welds", "Bolts", "Concrete", "Grout"],
-
-  // Keys the desktop writes under a different name than buildSubmissionParams sends.
-  osiKeyAliases: {
-    "Load.Axial_Compression": "load_axial",
-    "Anchor Bolt.OCF.Diameter": "anchor_diameter_ocf",
-    "Anchor Bolt.OCF.Grade": "anchor_grade_ocf",
-    "Anchor Bolt.ICF.Diameter": "anchor_diameter_icf",
-    "Anchor Bolt.ICF.Grade": "anchor_grade_icf",
-  },
 
   defaultInputs: {
     module: KEY_DISP_BASE_PLATE,
@@ -23,18 +94,18 @@ export const basePlateConfig = {
     material: "E 250 (Fe 410 W)A",
     connectivity: "Welded Column Base",
     end_condition: "Pinned",
-    load_axial: "",
-    load_axial_tension: "",
-    load_shear_major: "",
-    load_shear_minor: "",
-    load_moment_major: "",
-    load_moment_minor: "",
+    load_axial: "200",
+    load_axial_tension: "0",
+    load_shear_major: "50",
+    load_shear_minor: "30",
+    load_moment_major: "0",
+    load_moment_minor: "0",
     anchor_diameter_ocf: [],
     anchor_grade_ocf: [],
     anchor_diameter_icf: [],
     anchor_grade_icf: [],
     anchor_type: "End Plate Type",
-    footing_grade: "Select Grade",
+    footing_grade: "M25",
     weld_type: "Fillet Weld",
   },
 
@@ -85,25 +156,72 @@ export const basePlateConfig = {
     const diameterIcf = allSelected?.anchor_diameter_icf ? (lists.anchorDiameterList || []) : toArr(inputs.anchor_diameter_icf);
     const gradeIcf = allSelected?.anchor_grade_icf ? (lists.anchorGradeList || []) : toArr(inputs.anchor_grade_icf);
     return {
-      Module: KEY_DISP_BASE_PLATE,
-      "Member.Designation": memberDesignation,
-      Material: inputs.material || "E 250 (Fe 410 W)A",
-      Connectivity: inputs.connectivity || "Welded Column Base",
-      "End Condition": inputs.end_condition || "Pinned",
-      "Load.Axial": inputs.load_axial ?? "",
-      "Load.Axial_Tension": inputs.load_axial_tension || "0",
-      "Load.Shear.Major": inputs.load_shear_major ?? "",
-      "Load.Shear.Minor": inputs.load_shear_minor ?? "",
-      "Load.Moment.Major": inputs.load_moment_major || "0",
-      "Load.Moment.Minor": inputs.load_moment_minor || "0",
-      "Anchor Bolt.Type": inputs.anchor_type || "End Plate Type",
-      "Footing.Grade": (inputs.footing_grade && inputs.footing_grade !== "Select Grade") ? inputs.footing_grade : "M20",
-      "Weld.Type": inputs.weld_type || "Fillet Weld",
-      "Anchor.Diameter": diameterOcf.length ? diameterOcf : ["M20"],
-      "Anchor.Grade": gradeOcf.length ? gradeOcf : ["8.8"],
-      "Anchor.Diameter.ICF": diameterIcf.length ? diameterIcf : diameterOcf.length ? diameterOcf : ["M20"],
-      "Anchor.Grade.ICF": gradeIcf.length ? gradeIcf : gradeOcf.length ? gradeOcf : ["8.8"],
+      [KEY_MODULE]: KEY_DISP_BASE_PLATE,
+      [KEY_SECSIZE]: memberDesignation,
+      [KEY_MATERIAL]: inputs.material || "E 250 (Fe 410 W)A",
+      [KEY_CONN]: inputs.connectivity || "Welded Column Base",
+      [KEY_END_CONDITION]: inputs.end_condition || "Pinned",
+      [KEY_AXIAL]: inputs.load_axial ?? "",
+      [KEY_AXIAL_TENSION_BP]: inputs.load_axial_tension || "0",
+      [KEY_SHEAR_MAJOR]: inputs.load_shear_major ?? "",
+      [KEY_SHEAR_MINOR]: inputs.load_shear_minor ?? "",
+      [KEY_MOMENT_MAJOR]: inputs.load_moment_major || "0",
+      [KEY_MOMENT_MINOR]: inputs.load_moment_minor || "0",
+      [KEY_TYP_ANCHOR]: inputs.anchor_type || "End Plate Type",
+      [KEY_GRD_FOOTING]: (inputs.footing_grade && inputs.footing_grade !== "Select Grade") ? inputs.footing_grade : "M20",
+      [KEY_WELD_TYPE]: inputs.weld_type || "Fillet Weld",
+      [KEY_DIA_ANCHOR_OCF]: diameterOcf.length ? diameterOcf : ["M20"],
+      [KEY_GRD_ANCHOR_OCF]: gradeOcf.length ? gradeOcf : ["8.8"],
+      [KEY_DIA_ANCHOR_ICF]: diameterIcf.length ? diameterIcf : diameterOcf.length ? diameterOcf : ["M20"],
+      [KEY_GRD_ANCHOR_ICF]: gradeIcf.length ? gradeIcf : gradeOcf.length ? gradeOcf : ["8.8"],
+      ...savedPrefs(inputs),
     };
+  },
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    module: KEY_MODULE,
+    member_designation: KEY_SECSIZE,
+    material: KEY_MATERIAL,
+    connectivity: KEY_CONN,
+    end_condition: KEY_END_CONDITION,
+    // The builder sends the compression load as Load.Axial; the desktop .osi writes Load.Axial_Compression.
+    load_axial: [KEY_AXIAL, KEY_AXIAL_BP],
+    load_axial_tension: KEY_AXIAL_TENSION_BP,
+    load_shear_major: KEY_SHEAR_MAJOR,
+    load_shear_minor: KEY_SHEAR_MINOR,
+    load_moment_major: KEY_MOMENT_MAJOR,
+    load_moment_minor: KEY_MOMENT_MINOR,
+    // Outside- and inside-flange anchors share one option list; each field feeds only its own key.
+    anchor_diameter_ocf: KEY_DIA_ANCHOR_OCF,
+    anchor_grade_ocf: KEY_GRD_ANCHOR_OCF,
+    anchor_diameter_icf: KEY_DIA_ANCHOR_ICF,
+    anchor_grade_icf: KEY_GRD_ANCHOR_ICF,
+    anchor_type: KEY_TYP_ANCHOR,
+    footing_grade: KEY_GRD_FOOTING,
+    weld_type: KEY_WELD_TYPE,
+    // The Column Section tab of Additional Inputs, sent as the member material.
+    supporting_material: KEY_SEC_MATERIAL,
+    // Additional Inputs fields of this module are already keyed by core key.
+    [KEY_BASE_PLATE_MATERIAL]: KEY_BASE_PLATE_MATERIAL,
+    [KEY_ST_KEY_MATERIAL]: KEY_ST_KEY_MATERIAL,
+    [KEY_DP_DESIGN_BASE_PLATE]: KEY_DP_DESIGN_BASE_PLATE,
+    [KEY_DP_ANCHOR_BOLT_FRICTION]: KEY_DP_ANCHOR_BOLT_FRICTION,
+    [KEY_DP_ANCHOR_BOLT_DESIGNATION_OCF]: KEY_DP_ANCHOR_BOLT_DESIGNATION_OCF,
+    [KEY_DP_ANCHOR_BOLT_TYPE_OCF]: KEY_DP_ANCHOR_BOLT_TYPE_OCF,
+    [KEY_DP_ANCHOR_BOLT_GALVANIZED_OCF]: KEY_DP_ANCHOR_BOLT_GALVANIZED_OCF,
+    [KEY_DP_ANCHOR_BOLT_HOLE_TYPE_OCF]: KEY_DP_ANCHOR_BOLT_HOLE_TYPE_OCF,
+    [KEY_DP_ANCHOR_BOLT_LENGTH_OCF]: KEY_DP_ANCHOR_BOLT_LENGTH_OCF,
+    [KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_OCF]: KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_OCF,
+    [KEY_DP_ANCHOR_BOLT_DESIGNATION_ICF]: KEY_DP_ANCHOR_BOLT_DESIGNATION_ICF,
+    [KEY_DP_ANCHOR_BOLT_TYPE_ICF]: KEY_DP_ANCHOR_BOLT_TYPE_ICF,
+    [KEY_DP_ANCHOR_BOLT_GALVANIZED_ICF]: KEY_DP_ANCHOR_BOLT_GALVANIZED_ICF,
+    [KEY_DP_ANCHOR_BOLT_HOLE_TYPE_ICF]: KEY_DP_ANCHOR_BOLT_HOLE_TYPE_ICF,
+    [KEY_DP_ANCHOR_BOLT_LENGTH_ICF]: KEY_DP_ANCHOR_BOLT_LENGTH_ICF,
+    [KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_ICF]: KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_ICF,
   },
 
   modalConfig: [

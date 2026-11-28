@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { MODULE_DATA_LIST_KEYS, API_KEY_MAP } from "../constants/moduleDataKeys";
+import { MODULE_DATA_LIST_KEYS } from "../constants/moduleDataKeys";
 
 const CUSTOM_SECTION_EVENT = "osdag:custom-section-added";
 
@@ -35,11 +35,12 @@ const mergeLocalCustomSections = (data, localCustomSections) => {
  * Data layer for engineering modules.
  * Fetches dropdown/static lists for the given design type.
  */
-export const useModuleData = (getModuleData, designType, optionsRefetchKey = 0) => {
+export const useModuleData = (getModuleData, getOutputLayout, designType, optionsRefetchKey = 0) => {
   const initialState = MODULE_DATA_LIST_KEYS.reduce((acc, k) => ({ ...acc, [k]: [] }), {});
   const [baseModuleData, setBaseModuleData] = useState(initialState);
   const [localCustomSections, setLocalCustomSections] = useState({});
   const [loadingOptions, setLoadingOptions] = useState(true);
+  const [emptyOutputLayout, setEmptyOutputLayout] = useState(null);
 
   useEffect(() => {
     const handleCustomSectionAdded = (event) => {
@@ -63,9 +64,8 @@ export const useModuleData = (getModuleData, designType, optionsRefetchKey = 0) 
         const result = await getModuleData(designType);
         if (result && result.success && result.data) {
           const data = result.data || {};
-          const pick = (camel, snake) => data[camel] ?? data[snake] ?? [];
           const next = MODULE_DATA_LIST_KEYS.reduce((acc, camel) => {
-            acc[camel] = pick(camel, API_KEY_MAP[camel]);
+            acc[camel] = data[camel] ?? [];
             return acc;
           }, {});
           setBaseModuleData(next);
@@ -80,9 +80,28 @@ export const useModuleData = (getModuleData, designType, optionsRefetchKey = 0) 
     loadModuleData();
   }, [designType, getModuleData, optionsRefetchKey]);
 
+  // The output dock as it stands before a design. It does not change with the options.
+  useEffect(() => {
+    if (!designType) return undefined;
+    let cancelled = false;
+    setEmptyOutputLayout(null);
+    getOutputLayout(designType)
+      .then((result) => {
+        if (!cancelled && result?.success) setEmptyOutputLayout(result.data);
+      })
+      .catch((error) => console.error("Failed to load the output layout:", error));
+    return () => {
+      cancelled = true;
+    };
+  }, [designType, getOutputLayout]);
+
   const mergedOptions = useMemo(() => {
-    return { ...mergeLocalCustomSections(baseModuleData, localCustomSections), loadingOptions };
-  }, [baseModuleData, localCustomSections, loadingOptions]);
+    return {
+      ...mergeLocalCustomSections(baseModuleData, localCustomSections),
+      loadingOptions,
+      emptyOutputLayout,
+    };
+  }, [baseModuleData, localCustomSections, loadingOptions, emptyOutputLayout]);
 
   return mergedOptions;
 };

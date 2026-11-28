@@ -1,8 +1,13 @@
-import { useRef, useState, useContext, useEffect, useCallback } from "react";
+import { useRef, useState, useContext, useEffect, useCallback, useMemo } from "react";
 import { ModuleContext } from "../../../context/ModuleState";
 import { useAuth } from "../../../context/AuthContext";
 import GenericSectionView from "./GenericSectionView";
-import { BEAM_DISPLAY_CONFIG, COLUMN_DISPLAY_CONFIG, ANGLE_DISPLAY_CONFIG } from "../config/sectionDisplayConfig";
+import {
+  BEAM_DISPLAY_CONFIG,
+  COLUMN_DISPLAY_CONFIG,
+  ANGLE_DISPLAY_CONFIG,
+  CHANNEL_DISPLAY_CONFIG,
+} from "../config/sectionDisplayConfig";
 import ConnectorSectionModal from "./ConnectorSectionModal";
 import BoltSectionModal from "./BoltSectionModal";
 import BasePlateSectionModal from "./BasePlateSectionModal";
@@ -11,16 +16,44 @@ import AnchorBoltSectionModal from "./AnchorBoltSectionModal";
 import WeldSectionModal from "./WeldSectionModal";
 import DetailingSectionModal from "./DetailingSectionModal";
 import OptimizationSectionModal from "./OptimizationSectionModal";
+import ColumnOptimizationSectionModal from "./ColumnOptimizationSectionModal";
+import StrutOptimizationSectionModal from "./StrutOptimizationSectionModal";
+import FlexureOptimizationSectionModal from "./FlexureOptimizationSectionModal";
 import DesignSectionModal from "./DesignSectionModal";
 import { Button, Modal, Spin, message } from "antd";
 import { getDesignPrefConfig, getDesignPrefTabs } from "../config/designPrefModuleConfig";
+import { dockDriverFields } from "../utils/prefSyncKeys";
 import {
   fetchDesignPrefDefaults,
   fetchDesignPrefSync,
 } from "../../../datasources/modulesDataSource";
+import { buildPrefDraft, findEmptyPrefField } from "../utils/designPrefValidation";
+import { keepShownSections, withFormDefaults } from "../utils/prefDefaults";
+
+import {
+  AdditionalGirderDataTab,
+  DeflectionTab,
+  GirderOptimisationTab,
+  GirderPropertiesTab,
+  StiffenersTab,
+} from "../../flexuralMember/plateGirder/components/PlateGirderPrefTabs";
+
+// The beams show the core's Optimization tab; the other modules with that tab keep the shared one.
+const FLEXURE_BEAM_MODULES = ["Simply Supported Beam Design", "On Cantilever Beam Design"];
+// The plate girder has its own tabs (Girder Properties, Optimisation, Stiffeners, Additional Girder Data, Deflection).
+const PLATE_GIRDER_MODULE = "Plate Girder Design";
+const STRUT_WELDED_MODULE = "Struts Welded to End Gusset";
+
+// The Angle Section and Channel Section tabs of the tension members and the struts. The dock's section profile
+// decides which of them describes the member; the other one only shows a section of its own table to look at.
+const ANGLE_TAB = 2;
+const CHANNEL_TAB = 18;
+const TAB_PROFILE = { [ANGLE_TAB]: "Angles", [CHANNEL_TAB]: "Channels" };
+const tabMatchesProfile = (tab, profile) => (tab === CHANNEL_TAB) === String(profile || "").includes("Channel");
 
 const DesignPrefSections = ({
   module,
+  moduleConfig,
   inputs,
   setInputs,
   designPrefOverrides = {},
@@ -56,6 +89,10 @@ const DesignPrefSections = ({
     designPrefConfig.getInitialPrefs({ ...inputs, ...(designPrefOverrides || {}) }, module)
   );
   const [sectionDetails, setSectionDetails] = useState({ supporting: {}, supported: {} });
+  // The section shown on the Angle or Channel tab that is not the dock's own, by tab.
+  const [otherTabDetails, setOtherTabDetails] = useState({});
+  const sectionDetailsRef = useRef(sectionDetails);
+  sectionDetailsRef.current = sectionDetails;
 
   const [syncLoading, setSyncLoading] = useState(true);
   const [syncReady, setSyncReady] = useState(false);
@@ -73,12 +110,24 @@ const DesignPrefSections = ({
     []
   );
 
+  // The fields of the main form. An answer carries them as the dock holds them; stored as overrides,
+  // such a copy would outlive a later edit of the main form (the Design request merges the overrides
+  // over the dock), so a main-form value is kept only where the dialog changed it (a section picked
+  // in a section tab).
+  const mainFormFields = useMemo(
+    () => new Set((moduleConfig?.inputSections || []).flatMap((section) => (section.fields || []).map((field) => field.key))),
+    [moduleConfig]
+  );
+
   const toStoredPrefOverrides = useCallback((resolvedInputs) => {
     const next = { ...(resolvedInputs || {}) };
     delete next.material;
     delete next.member_material;
+    for (const field of mainFormFields) {
+      if (field in next && JSON.stringify(next[field]) === JSON.stringify(inputsRef.current?.[field])) delete next[field];
+    }
     return next;
-  }, []);
+  }, [mainFormFields]);
 
   const syncSnapshotRef = useRef(
     lastKnownGoodDesignPrefSnapshot || {
@@ -132,12 +181,8 @@ const DesignPrefSections = ({
       setSyncLoading(true);
       try {
         const res = await fetchDesignPrefSync(
-          {
-            module_session_name: module,
-            inputs: buildMergedInputsForSync(),
-            operation,
-            design_pref_draft: designDraft,
-          },
+          moduleConfig,
+          { state: buildMergedInputsForSync(), operation, draft: designDraft },
           ac.signal
         );
         if (reqId !== syncReqIdRef.current) return { success: false, stale: true };
@@ -161,22 +206,21 @@ const DesignPrefSections = ({
         }
       }
     },
-    [applySyncResponse, module, rollBackSync, buildMergedInputsForSync]
+    [applySyncResponse, moduleConfig, rollBackSync, buildMergedInputsForSync]
   );
 
   // Shows one section's properties without changing what the design will use.
+  // `tab` is the Angle or Channel tab that is not the dock's own: the request names that tab's profile, and the
+  // answer is kept for that tab alone.
   const previewSection = useCallback(
-    async (key, value) => {
+    async (key, value, tab = null) => {
       previewAbortRef.current?.abort();
       const ac = new AbortController();
       previewAbortRef.current = ac;
+      const draft = { [key]: value, ...(tab ? { section_profile: TAB_PROFILE[tab] } : {}) };
       const res = await fetchDesignPrefSync(
-        {
-          module_session_name: module,
-          inputs: buildMergedInputsForSync(),
-          operation: "open",
-          design_pref_draft: { [key]: value },
-        },
+        moduleConfig,
+        { state: buildMergedInputsForSync(), operation: "open", draft },
         ac.signal
       );
       if (!res.success) {
@@ -184,6 +228,10 @@ const DesignPrefSections = ({
         return;
       }
       const details = res.data.section_details || {};
+      if (tab) {
+        setOtherTabDetails((prev) => ({ ...prev, [tab]: details.supported || {} }));
+        return;
+      }
       setSectionDetails((prev) => {
         const next = { ...prev };
         for (const [role, row] of Object.entries(details)) {
@@ -192,7 +240,7 @@ const DesignPrefSections = ({
         return next;
       });
     },
-    [module, buildMergedInputsForSync]
+    [moduleConfig, buildMergedInputsForSync]
   );
 
   const handleDesignationChange = useCallback(async (tabIndex, newDesignation, { preview = false } = {}) => {
@@ -210,7 +258,7 @@ const DesignPrefSections = ({
       keyToUpdate = inputsRef.current.column_section ? "column_section" : (inputsRef.current.section_designation ? "section_designation" : "member_designation");
     } else if (tabIndex === 1) {
       keyToUpdate = inputsRef.current.beam_section ? "beam_section" : (inputsRef.current.section_designation ? "section_designation" : "member_designation");
-    } else if (tabIndex === 2) {
+    } else if (tabIndex === ANGLE_TAB || tabIndex === CHANNEL_TAB) {
       keyToUpdate = inputsRef.current.section_designation ? "section_designation" : "member_designation";
     } else if (tabIndex === 4) {
       keyToUpdate = "cleat_section";
@@ -222,6 +270,15 @@ const DesignPrefSections = ({
       const current = inputsRef.current[keyToUpdate];
       const isList = Array.isArray(current);
       const updatedValue = isList ? [newDesignation] : newDesignation;
+
+      // The tab of the other table only looks at a section: the dock's own section stays.
+      if (
+        (tabIndex === ANGLE_TAB || tabIndex === CHANNEL_TAB) &&
+        !tabMatchesProfile(tabIndex, inputsRef.current.section_profile)
+      ) {
+        await previewSection(keyToUpdate, updatedValue, tabIndex);
+        return;
+      }
 
       // Looking at one section of an "All" or multi-section list must not narrow that list.
       if (preview || (isList && current.length !== 1)) {
@@ -246,10 +303,8 @@ const DesignPrefSections = ({
     setSyncLoading(true);
     try {
       const res = await fetchDesignPrefDefaults(
-        {
-          module_session_name: module,
-          inputs: buildMergedInputsForSync(),
-        },
+        moduleConfig,
+        { state: buildMergedInputsForSync() },
         ac.signal
       );
       if (reqId !== syncReqIdRef.current) return { success: false, stale: true };
@@ -260,6 +315,8 @@ const DesignPrefSections = ({
       const normalized = {
         ...res.data,
         resolved_inputs: res.data.default_pref_inputs || {},
+        // The defaults request carries no section choice made in the dialog; keep the sections shown.
+        section_details: keepShownSections(res.data.section_details, sectionDetailsRef.current),
       };
       applySyncResponse(normalized);
       return { success: true, data: normalized };
@@ -276,7 +333,7 @@ const DesignPrefSections = ({
         setSyncReady(true);
       }
     }
-  }, [applySyncResponse, module, rollBackSync, buildMergedInputsForSync]);
+  }, [applySyncResponse, moduleConfig, rollBackSync, buildMergedInputsForSync]);
 
   // Resolve canonical open state on modal mount.
   useEffect(() => {
@@ -294,6 +351,10 @@ const DesignPrefSections = ({
     };
   }, [runSync, setDesignPrefOverrides, toStoredPrefOverrides]);
 
+  // The dock fields that hold the driving material (see `dockDriverFields`); a change in any refreshes the linked rows.
+  const driverFields = useMemo(() => dockDriverFields(moduleConfig), [moduleConfig]);
+  const driverKey = JSON.stringify(driverFields.map((field) => inputs?.[field]));
+
   const skipMaterialRefresh = useRef(true);
   useEffect(() => {
     if (!syncReady) return;
@@ -308,9 +369,7 @@ const DesignPrefSections = ({
       }
     })();
   }, [
-    inputs?.connector_material,
-    inputs?.material,
-    inputs?.member_material,
+    driverKey,
     syncReady,
     runSync,
     setDesignPrefOverrides,
@@ -318,31 +377,11 @@ const DesignPrefSections = ({
   ]);
 
   const saveCoreInputs = async () => {
-    const draft = { ...designPrefInputs };
-    if (module === "Base Plate") {
-      draft["Weld.Fab"] = draft.weld_fab;
-      draft["Weld.Material_Grade_OverWrite"] = draft.weld_material_grade;
-      draft["Detailing.Edge_type"] = draft.detailing_edge_type;
-      draft["Detailing.Corrosive_Influences"] = draft.detailing_corr_status;
-      draft["Design.Design_Method"] = draft.design_method;
-    }
-
-    for (const [key, value] of Object.entries(draft)) {
-      if (key.includes("Designation") || key.includes("Type")) {
-        continue;
-      }
-      if (
-        value === undefined ||
-        value === null ||
-        (typeof value === "string" && value.trim() === "")
-      ) {
-        const displayName = key
-          .replace(/^(DesignPreferences\.)?Anchor_Bolt\./, "")
-          .replace(/_/g, " ")
-          .replace(/\./g, " ");
-        message.warning(`Please fill in the additional input: ${displayName}`);
-        return;
-      }
+    const draft = buildPrefDraft(designPrefInputs, module);
+    const emptyField = findEmptyPrefField(draft);
+    if (emptyField) {
+      message.warning(`Please fill in the additional input: ${emptyField}`);
+      return;
     }
 
     const r = await runSync("save", draft);
@@ -363,13 +402,11 @@ const DesignPrefSections = ({
     const r = await runDefaults();
     if (!r?.success) return;
     const backendDefaults = r.data?.resolved_inputs || {};
-    const frontendDefaults = typeof designPrefConfig.getDefaultPrefs === "function"
-      ? designPrefConfig.getDefaultPrefs({ ...inputsRef.current, ...backendDefaults }, module, backendDefaults)
-      : {};
-    const mergedDefaults = {
-      ...backendDefaults,
-      ...frontendDefaults,
-    };
+    const mergedDefaults = withFormDefaults(backendDefaults, r.data?.metadata, (answered) =>
+      typeof designPrefConfig.getDefaultPrefs === "function"
+        ? designPrefConfig.getDefaultPrefs({ ...inputsRef.current, ...answered }, module, answered)
+        : {}
+    );
     setDesignPrefInputs(designPrefConfig.getInitialPrefs(mergedDefaults, module));
     if (setDesignPrefOverrides) {
       skipMaterialRefresh.current = true;
@@ -386,6 +423,7 @@ const DesignPrefSections = ({
   };
 
   const modalCommon = { suppressInitialMaterialDispatch };
+  const girderTabProps = { designPrefInputs, setDesignPrefInputs, isInputLocked };
 
   // Safety fallback
   const safeSectionDetails = sectionDetails || { supporting: {}, supported: {} };
@@ -400,6 +438,23 @@ const DesignPrefSections = ({
     return defaultTable;
   };
 
+  // What the Angle and Channel tabs are given: the dock's inputs on the tab of the dock's profile, and on the other
+  // tab none of its designations (it opens on the first section of its own table).
+  const dockProfile = inputs?.section_profile;
+  const tabInputs = useMemo(() => {
+    const blank = { ...inputs, section_designation: undefined, member_designation: undefined };
+    return {
+      [ANGLE_TAB]: tabMatchesProfile(ANGLE_TAB, dockProfile) ? inputs : blank,
+      [CHANNEL_TAB]: tabMatchesProfile(CHANNEL_TAB, dockProfile) ? inputs : blank,
+    };
+  }, [inputs, dockProfile]);
+  const tabSectionData = (tab) =>
+    tabMatchesProfile(tab, dockProfile) ? safeSectionDetails.supported : otherTabDetails[tab];
+  const clearTabSection = (tab) => {
+    if (tabMatchesProfile(tab, dockProfile)) setSectionDetails((prev) => ({ ...prev, supported: {} }));
+    else setOtherTabDetails((prev) => ({ ...prev, [tab]: {} }));
+  };
+
   return (
     <div>
       <Spin spinning={syncLoading} description="Syncing preferences…">
@@ -408,6 +463,7 @@ const DesignPrefSections = ({
             <button
               key={item.id}
               type="button"
+              data-testid="pref-tab"
               className={
                 activeTab == item.id
                   ? "tab-btn tabs-design-pref active-tabs"
@@ -478,14 +534,14 @@ const DesignPrefSections = ({
               {...modalCommon}
             />
           )}
-          {activeTab === 2 && (
+          {activeTab === ANGLE_TAB && (
             <GenericSectionView
               sectionType="supported"
-              sectionTableName={getDynamicSectionTableName("Angles")}
+              sectionTableName="Angles"
               displayConfig={ANGLE_DISPLAY_CONFIG}
               module={module}
-              inputs={inputs}
-              sectionData={safeSectionDetails.supported}
+              inputs={tabInputs[ANGLE_TAB]}
+              sectionData={tabSectionData(ANGLE_TAB)}
               designPrefInputs={designPrefInputs}
               setDesignPrefInputs={setDesignPrefInputs}
               isInputLocked={isInputLocked}
@@ -493,14 +549,30 @@ const DesignPrefSections = ({
               moduleLists={moduleLists}
               isGuest={isGuest}
               onRefetchModuleOptions={onRefetchModuleOptions}
-              onClearSection={() =>
-                setSectionDetails((prev) => ({
-                  ...prev,
-                  supported: {},
-                }))
-              }
+              onClearSection={() => clearTabSection(ANGLE_TAB)}
               syncReady={syncReady}
-              onDesignationChange={(val, options) => handleDesignationChange(2, val, options)}
+              onDesignationChange={(val, options) => handleDesignationChange(ANGLE_TAB, val, options)}
+              {...modalCommon}
+            />
+          )}
+          {activeTab === CHANNEL_TAB && (
+            <GenericSectionView
+              sectionType="supported"
+              sectionTableName="Channels"
+              displayConfig={CHANNEL_DISPLAY_CONFIG}
+              module={module}
+              inputs={tabInputs[CHANNEL_TAB]}
+              sectionData={tabSectionData(CHANNEL_TAB)}
+              designPrefInputs={designPrefInputs}
+              setDesignPrefInputs={setDesignPrefInputs}
+              isInputLocked={isInputLocked}
+              materialList={materialListForModals}
+              moduleLists={moduleLists}
+              isGuest={isGuest}
+              onRefetchModuleOptions={onRefetchModuleOptions}
+              onClearSection={() => clearTabSection(CHANNEL_TAB)}
+              syncReady={syncReady}
+              onDesignationChange={(val, options) => handleDesignationChange(CHANNEL_TAB, val, options)}
               {...modalCommon}
             />
           )}
@@ -627,7 +699,37 @@ const DesignPrefSections = ({
               isInputLocked={isInputLocked}
             />
           )}
-          {activeTab === 12 && (
+          {activeTab === 12 && FLEXURE_BEAM_MODULES.includes(module) && (
+            <FlexureOptimizationSectionModal
+              cantilever={module === "On Cantilever Beam Design"}
+              designPrefInputs={designPrefInputs}
+              setDesignPrefInputs={setDesignPrefInputs}
+              isInputLocked={isInputLocked}
+            />
+          )}
+          {activeTab === 12 && module === "Axially Loaded Column" && (
+            <ColumnOptimizationSectionModal
+              designPrefInputs={designPrefInputs}
+              setDesignPrefInputs={setDesignPrefInputs}
+              isInputLocked={isInputLocked}
+            />
+          )}
+          {activeTab === 12 && module === PLATE_GIRDER_MODULE && (
+            <GirderOptimisationTab inputs={inputs} {...girderTabProps} />
+          )}
+          {activeTab === 12 && module === STRUT_WELDED_MODULE && (
+            <StrutOptimizationSectionModal
+              profile={inputs?.section_profile}
+              designPrefInputs={designPrefInputs}
+              setDesignPrefInputs={setDesignPrefInputs}
+              isInputLocked={isInputLocked}
+            />
+          )}
+          {activeTab === 12 &&
+            !FLEXURE_BEAM_MODULES.includes(module) &&
+            module !== "Axially Loaded Column" &&
+            module !== PLATE_GIRDER_MODULE &&
+            module !== STRUT_WELDED_MODULE && (
             <OptimizationSectionModal
               module={module}
               designPrefInputs={designPrefInputs}
@@ -645,6 +747,18 @@ const DesignPrefSections = ({
               isInputLocked={isInputLocked}
             />
           )}
+          {activeTab === 14 && (
+            <GirderPropertiesTab
+              inputs={inputs}
+              materialList={materialListForModals}
+              sectionData={safeSectionDetails.supporting}
+              onRefetchModuleOptions={onRefetchModuleOptions}
+              {...girderTabProps}
+            />
+          )}
+          {activeTab === 15 && <StiffenersTab inputs={inputs} />}
+          {activeTab === 16 && <AdditionalGirderDataTab inputs={inputs} />}
+          {activeTab === 17 && <DeflectionTab inputs={inputs} />}
         </div>
 
         <div

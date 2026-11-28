@@ -4,14 +4,30 @@
 import ISECTION from "../../../../assets/ISection.png";
 import ErrorImg from "../../../../assets/notSelected.png";
 import {
-  KEY_MODULE, KEY_SEC_PROFILE, KEY_SECSIZE, KEY_MATERIAL, KEY_SEC_MATERIAL,
-  KEY_DP_DESIGN_METHOD, KEY_ALLOW_CLASS, KEY_EFFECTIVE_AREA_PARA, 
-  KEY_LENGTH_OVERWRITE, KEY_BEARING_LENGTH, KEY_SHEAR, KEY_MOMENT,
-  KEY_LENGTH, KEY_TORSIONAL_RES, KEY_WARPING_RES,
+  KEY_ALLOW_CLASS,
+  KEY_BEARING_LENGTH,
+  KEY_DESIGN_TYPE_FLEXURE,
   KEY_DISP_FLEXURE,
+  KEY_DP_DESIGN_METHOD,
+  KEY_EFFECTIVE_AREA_PARA,
+  KEY_LENGTH,
+  KEY_LENGTH_OVERWRITE,
+  KEY_LOAD,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_MOMENT,
+  KEY_SECSIZE,
+  KEY_SEC_MATERIAL,
+  KEY_SEC_PROFILE,
+  KEY_SHEAR,
+  KEY_SUPPORT,
+  KEY_TORSIONAL_RES,
+  KEY_WARPING_RES,
 } from "../../../../constants/generated/coreKeys";
 
 import { validateRequiredFields } from '../../../shared/utils/validation';
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from "../../../shared/config/prefCoreKeys";
+import { prefText } from "../../../shared/utils/prefValue";
 export const simplySupportedBeamConfig = {
   sessionName: "Simply Supported Beam Design",
   designType: KEY_DISP_FLEXURE,
@@ -23,23 +39,42 @@ export const simplySupportedBeamConfig = {
     section_profile: "Beams and Columns",
     section_designation: ["MB 400"],
     material: "E 250 (Fe 410 W)A",
-    section_material: "E 250 (Fe 410 W)A",
-    design_method: "Limit State Design",
     // KEY_ALLOW_CLASS ('Optimum.Class') is a Yes/No toggle for "allow
     // Semi-Compact sections in the optimization search" (flexure.py:869,
     // `if self.allow_class == "Yes"`) — matches desktop's own default
     // (flexure.py:172, KEY_ALLOW_CLASS: 'Yes'). NOT a section-class name.
-    allowable_class: "Yes",
-    effective_area_parameter: "1.0",
-    length_overwrite: "NA",
-    bearing_length: "NA",
-    loading_condition: "Normal",
     shear_force: "50",
     bending_moment: "100",
     member_length: "6000",
     beam_support_type: "Major Laterally Supported",
     torsional_restraint: "Fully Restrained",
     warping_restraint: "Both flanges fully restrained",
+  },
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    module: KEY_MODULE,
+    // The wire carries Member.Profile; the .osi loader also fills this field from the older Section.Profile / "Section Profile" names.
+    section_profile: KEY_SEC_PROFILE,
+    section_designation: KEY_SECSIZE,
+    // The dock material is Material; supporting_material is the section tab of Additional Inputs, sent as the member material.
+    material: KEY_MATERIAL,
+    supporting_material: KEY_SEC_MATERIAL,
+    design_method: KEY_DP_DESIGN_METHOD,
+    allowable_class: KEY_ALLOW_CLASS,
+    effective_area_parameter: KEY_EFFECTIVE_AREA_PARA,
+    length_overwrite: KEY_LENGTH_OVERWRITE,
+    bearing_length: KEY_BEARING_LENGTH,
+    loading_condition: KEY_LOAD,
+    shear_force: KEY_SHEAR,
+    bending_moment: KEY_MOMENT,
+    member_length: KEY_LENGTH,
+    beam_support_type: KEY_DESIGN_TYPE_FLEXURE,
+    torsional_restraint: KEY_TORSIONAL_RES,
+    warping_restraint: KEY_WARPING_RES,
   },
 
   modalConfig: [
@@ -82,9 +117,6 @@ export const simplySupportedBeamConfig = {
       !inputs.member_length ||
       !inputs.shear_force ||
       !inputs.bending_moment ||
-      !inputs.design_method ||
-      !inputs.allowable_class ||
-      !inputs.effective_area_parameter ||
       inputs.section_designation === "Select Section") {
       return { isValid: false, message: "Please input all the required fields" };
     }
@@ -120,20 +152,20 @@ export const simplySupportedBeamConfig = {
           ? inputs.section_designation
           : [inputs.section_designation || ""]),
       [KEY_MATERIAL]: String(inputs.material),
-      [KEY_SEC_MATERIAL]: String(inputs.section_material),
-      [KEY_DP_DESIGN_METHOD]: String(inputs.design_method),
-      [KEY_ALLOW_CLASS]: String(inputs.allowable_class),
-      [KEY_EFFECTIVE_AREA_PARA]: String(inputs.effective_area_parameter),
-      [KEY_LENGTH_OVERWRITE]: String(inputs.length_overwrite),
-      [KEY_BEARING_LENGTH]: String(inputs.bearing_length),
+      [KEY_SEC_MATERIAL]: prefText(inputs.supporting_material),
+      [KEY_DP_DESIGN_METHOD]: prefText(inputs.design_method),
+      [KEY_ALLOW_CLASS]: prefText(inputs.allowable_class),
+      [KEY_EFFECTIVE_AREA_PARA]: prefText(inputs.effective_area_parameter),
+      [KEY_LENGTH_OVERWRITE]: prefText(inputs.length_overwrite),
+      [KEY_BEARING_LENGTH]: prefText(inputs.bearing_length),
       [KEY_SHEAR]: String(inputs.shear_force),
       [KEY_MOMENT]: String(inputs.bending_moment),
       [KEY_LENGTH]: String(inputs.member_length),
-      "Flexure.Type": String(inputs.beam_support_type),
-      "Flexure.Support": "Simply Supported", // Fixed value for simply supported beams
+      [KEY_DESIGN_TYPE_FLEXURE]: String(inputs.beam_support_type),
+      [KEY_SUPPORT]: "Simply Supported", // Fixed value for simply supported beams
       [KEY_TORSIONAL_RES]: String(inputs.torsional_restraint),
       [KEY_WARPING_RES]: String(inputs.warping_restraint),
-      "Loading.Condition": String(inputs.loading_condition || "Normal"),
+      [KEY_LOAD]: prefText(inputs.loading_condition),
     };
   },
 
@@ -181,14 +213,6 @@ export const simplySupportedBeamConfig = {
           label: "Material",
           type: "select",
           options: "materialList",
-          onChange: (value, inputs, setInputs, materialList) => {
-            const material = materialList.find(item => item.id === value);
-            setInputs({
-              ...inputs,
-              material: material.Grade,
-              section_material: material.Grade,
-            });
-          }
         }
       ]
     },
@@ -255,48 +279,5 @@ export const simplySupportedBeamConfig = {
           placeholder: "Enter shear force", required: true }
       ]
     },
-    {
-      title: "Optimization",
-      fields: [
-        {
-          key: "allowable_class",
-          label: "Allow Semi-Compact Sections",
-          type: "select",
-          options: [
-            { value: "Yes", label: "Yes" },
-            { value: "No", label: "No" }
-          ],
-          defaultValue: "Yes"
-        },
-        {
-          key: "effective_area_parameter",
-          label: "Effective Area Parameter",
-          type: "number",
-          validation: "positive_number"
-        },
-        {
-          key: "length_overwrite",
-          label: "Effective Length Parameter",
-          type: "text",
-          placeholder: "NA or a value in mm"
-        },
-        {
-          key: "bearing_length",
-          label: "Bearing Length (mm)",
-          type: "text",
-          placeholder: "NA or a value in mm"
-        },
-        {
-          key: "loading_condition",
-          label: "Loading Condition",
-          type: "select",
-          options: [
-            { value: "Normal", label: "Normal" },
-            { value: "Destabilizing", label: "Destabilizing" }
-          ],
-          defaultValue: "Normal"
-        }
-      ]
-    }
   ],
 }; 

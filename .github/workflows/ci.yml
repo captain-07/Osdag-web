@@ -1,5 +1,7 @@
 name: CI
 
+# The default branch name is a literal here: on.<event>.branches does not accept
+# expressions. If the default branch is renamed, update it (see Chapter 11.8).
 on:
   push:
     branches: ["**"]
@@ -11,7 +13,7 @@ on:
 # a CD run.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/25april' }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -40,8 +42,18 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Test
+        run: npm test
+
       - name: Build
         run: npm run build
+
+  browser-sweep:
+    # Playwright smoke run (four modules and the app specs) against an isolated stack; see
+    # browser-sweep.yml, which also runs the full sweep nightly. Runs in parallel with backend-qa.
+    uses: ./.github/workflows/browser-sweep.yml
+    with:
+      suite: smoke
 
   backend-lint:
     # Fails on rules that catch real bugs (same set as the pre-commit hook).
@@ -132,7 +144,7 @@ jobs:
           python scripts/gen_core_keys.py
           git diff --exit-code frontend/src/constants/generated/
 
-      # Report-only until the unpinned backend packages are locked; then drop continue-on-error.
+      # Report-only: the listed packages are pinned but transitive ones are not locked; drop continue-on-error once they are.
       - name: Audit Python dependencies
         shell: bash -l {0}
         continue-on-error: true

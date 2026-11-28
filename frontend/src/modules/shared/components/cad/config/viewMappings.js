@@ -4,7 +4,7 @@
  */
 
 // Default view-to-part mappings
-export const DEFAULT_VIEW_MAPPINGS = {
+const DEFAULT_VIEW_MAPPINGS = {
   "Model": "all",  // Show all parts when Model is selected
   "Beam": ["Beam"],
   "Column": ["Column"],
@@ -74,25 +74,4 @@ export const createViewMapper = (moduleCadConfig = null) => {
 
     return false;
   };
-};
-
-/**
- * Get view options for a module
- * @param {object} moduleCadConfig - Module-specific CAD config
- * @param {object} moduleConfig - Full module config (for fallback)
- * @returns {array} Array of view option strings
- */
-export const getViewOptions = (moduleCadConfig = null, moduleConfig = null) => {
-  // Check module-specific config first
-  if (moduleCadConfig?.viewOptions) {
-    return moduleCadConfig.viewOptions;
-  }
-
-  // Fallback to moduleConfig.cadOptions
-  if (moduleConfig?.cadOptions) {
-    return moduleConfig.cadOptions;
-  }
-
-  // Default fallback
-  return ["Model", "Beam", "Connector"];
 };

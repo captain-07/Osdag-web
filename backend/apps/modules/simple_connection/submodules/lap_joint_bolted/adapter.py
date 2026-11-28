@@ -1,7 +1,7 @@
 """
 Adapter for Lap Joint Bolted module
 """
-from typing import Dict, Any, List
+from typing import Dict, Any
 import os
 import json
 import traceback
@@ -14,7 +14,29 @@ from OCC.Core.Message import Message_ProgressRange
 from OCC.Core.TopoDS import TopoDS_Compound
 from OCC.Core.BRep import BRep_Builder
 from OCC.Core.BRepAlgoAPI import BRepAlgoAPI_Fuse
-from osdag_core.Common import KEY_DISP_LAPJOINTBOLTED
+from osdag_core.Common import (
+    KEY_DESIGN_FOR,
+    KEY_DISP_LAPJOINTBOLTED,
+    KEY_OUT_BASE_METAL_CAPACITY,
+    KEY_OUT_BASE_METAL_UTILIZATION,
+    KEY_OUT_BOLT_BEARING,
+    KEY_OUT_BOLT_CAPACITY,
+    KEY_OUT_BOLT_CONN_LEN,
+    KEY_OUT_BOLT_SHEAR,
+    KEY_OUT_BOLT_UTILIZATION,
+    KEY_OUT_COL_PROVIDED,
+    KEY_OUT_D_PROVIDED,
+    KEY_OUT_EDGE_DIST,
+    KEY_OUT_END_DIST,
+    KEY_OUT_GAUGE,
+    KEY_OUT_GRD_PROVIDED,
+    KEY_OUT_PITCH,
+    KEY_OUT_ROW_PROVIDED,
+    KEY_OUT_TOT_NO_BOLTS,
+    KEY_OUT_TYP_PROVIDED,
+    KEY_PLATE_WIDTH,
+    KEY_UTILIZATION_RATIO,
+)
 from osdag_core.custom_logger import CustomLogger
 from apps.core.utils import (
     MissingKeyError, InvalidInputTypeError,
@@ -22,30 +44,23 @@ from apps.core.utils import (
     build_raw_output_dict
 )
 from ...shared import setup_for_cad
-from ...shared_validation import create_bolted_validator
-
-def get_required_keys() -> List[str]:
-    return [
-        "Module",
-        "Material",
-        "Load.Axial",
-        "Plate1Thickness",
-        "Plate2Thickness",
-        "PlateWidth",
-        "Bolt.Diameter",
-        "Bolt.Grade",
-        "Bolt.Type",
-        "Bolt.Bolt_Hole_Type",
-        "Bolt.Slip_Factor",
-        "Design.For",
-    ]
-
-# Create shared validator instance
-_validator = create_bolted_validator(get_required_keys(), "LapJointBolted")
+from ...schema import normalise_numeric_inputs
+from .schema import LapJointBoltedInput
+from apps.core.web_keys import (
+    WEB_BOLT_COLUMNS_PROVIDED,
+    WEB_BOLT_CONNECTION_LENGTH,
+    WEB_BOLT_DIAMETER_PROVIDED,
+    WEB_BOLT_ROWS_PROVIDED,
+    WEB_BOLT_TOTAL_NUMBER,
+    WEB_MEMBER_DEPTH,
+    WEB_PACKINGPLATE_THICKNESS,
+    WEB_UTILIZATION_RATIO,
+)
 
 def validate_input(input_values: Dict[str, Any]) -> None:
-    """Validate input values using shared validator"""
-    _validator.validate(input_values)
+    """Raise ValidationError naming every bad key. The HTTP request path runs the same model."""
+    normalise_numeric_inputs(input_values)
+    LapJointBoltedInput.validate_request(input_values)
 
 def generate_output(input_values: Dict[str, Any]) -> Dict[str, Any]:
     """Generate output from input values"""
@@ -68,50 +83,50 @@ def generate_output(input_values: Dict[str, Any]) -> Dict[str, Any]:
         mapped_output = {}
         def map_tuple_list(tuple_list):
             key_map = {
-                "Bolt.Diameter_Provided": "Bolt.Diameter",
-                "Bolt.Grade_Provided": "Bolt.Grade_Provided",
-                "Bolt.Type_Provided": "Bolt.Type_Provided",
-                "Bolt.Shear": "Bolt.Shear",
-                "Bolt.Bearing": "Bolt.Bearing",
-                "Bolt.Capacity": "Bolt.Capacity",
-                "Bolt.Total_Number": "Bolt.number",
-                "PackingPlate.Thickness": "PackingPlate thk",
-                "Bolt.Rows_Provided": "Bolt.Rows",
-                "Bolt.Columns_Provided": "Bolt.Cols",
-                "Utilization.Ratio": "Bolt.UtilizationRatio",
-                "Design.For": "Design For",
-                "Plate.BaseCapacity": "Plate.BaseCapacity",
-                "Plate.BaseUtilization": "Plate.BaseUtilization",
-                "Bolt.Utilization": "Bolt.Utilization",
-                "Bolt.Connection_Length": "Bolt.ConnLength",
-                "Bolt.Pitch": "Bolt.Pitch",
-                "Bolt.EndDist": "Bolt.EndDist",
-                "Bolt.Gauge": "Bolt.Gauge",
-                "Bolt.EdgeDist": "Bolt.EdgeDist",
-                "Member.Depth": "PlateWidth",
+                WEB_BOLT_DIAMETER_PROVIDED: KEY_OUT_D_PROVIDED,
+                KEY_OUT_GRD_PROVIDED: KEY_OUT_GRD_PROVIDED,
+                KEY_OUT_TYP_PROVIDED: KEY_OUT_TYP_PROVIDED,
+                KEY_OUT_BOLT_SHEAR: KEY_OUT_BOLT_SHEAR,
+                KEY_OUT_BOLT_BEARING: KEY_OUT_BOLT_BEARING,
+                KEY_OUT_BOLT_CAPACITY: KEY_OUT_BOLT_CAPACITY,
+                WEB_BOLT_TOTAL_NUMBER: KEY_OUT_TOT_NO_BOLTS,
+                WEB_PACKINGPLATE_THICKNESS: "PackingPlate thk",
+                WEB_BOLT_ROWS_PROVIDED: KEY_OUT_ROW_PROVIDED,
+                WEB_BOLT_COLUMNS_PROVIDED: KEY_OUT_COL_PROVIDED,
+                WEB_UTILIZATION_RATIO: KEY_UTILIZATION_RATIO,
+                KEY_DESIGN_FOR: "Design For",
+                KEY_OUT_BASE_METAL_CAPACITY: KEY_OUT_BASE_METAL_CAPACITY,
+                KEY_OUT_BASE_METAL_UTILIZATION: KEY_OUT_BASE_METAL_UTILIZATION,
+                KEY_OUT_BOLT_UTILIZATION: KEY_OUT_BOLT_UTILIZATION,
+                WEB_BOLT_CONNECTION_LENGTH: KEY_OUT_BOLT_CONN_LEN,
+                KEY_OUT_PITCH: KEY_OUT_PITCH,
+                KEY_OUT_END_DIST: KEY_OUT_END_DIST,
+                KEY_OUT_GAUGE: KEY_OUT_GAUGE,
+                KEY_OUT_EDGE_DIST: KEY_OUT_EDGE_DIST,
+                WEB_MEMBER_DEPTH: "PlateWidth",
             }
             label_map = {
-                "Bolt.Diameter": "Diameter (mm)",
-                "Bolt.Grade_Provided": "Property Class",
-                "Bolt.Type_Provided": "Type",
-                "Bolt.Shear": "Shear Capacity (kN)",
-                "Bolt.Bearing": "Bearing Capacity (kN)",
-                "Bolt.Capacity": "Capacity (kN)",
-                "Bolt.number": "Number of Bolts",
+                KEY_OUT_D_PROVIDED: "Diameter (mm)",
+                KEY_OUT_GRD_PROVIDED: "Property Class",
+                KEY_OUT_TYP_PROVIDED: "Type",
+                KEY_OUT_BOLT_SHEAR: "Shear Capacity (kN)",
+                KEY_OUT_BOLT_BEARING: "Bearing Capacity (kN)",
+                KEY_OUT_BOLT_CAPACITY: "Capacity (kN)",
+                KEY_OUT_TOT_NO_BOLTS: "Number of Bolts",
                 "PackingPlate thk": "Packing Plate Thickness (mm)",
-                "Bolt.Rows": "Rows of Bolts",
-                "Bolt.Cols": "Columns of Bolts",
-                "Bolt.UtilizationRatio": "Utilisation Ratio",
+                KEY_OUT_ROW_PROVIDED: "Rows of Bolts",
+                KEY_OUT_COL_PROVIDED: "Columns of Bolts",
+                KEY_UTILIZATION_RATIO: "Utilisation Ratio",
                 "Design For": "Design For",
-                "Plate.BaseCapacity": "Base Metal Capacity (kN)",
-                "Plate.BaseUtilization": "Base Metal Utilization",
-                "Bolt.Utilization": "Bolt Utilization",
-                "Bolt.ConnLength": "Length of Connection (mm)",
-                "Bolt.Pitch": "Pitch Distance (mm)",
-                "Bolt.EndDist": "End Distance (mm)",
-                "Bolt.Gauge": "Gauge Distance (mm)",
-                "Bolt.EdgeDist": "Edge Distance (mm)",
-                "PlateWidth": "Member Depth (mm)",
+                KEY_OUT_BASE_METAL_CAPACITY: "Base Metal Capacity (kN)",
+                KEY_OUT_BASE_METAL_UTILIZATION: "Base Metal Utilization",
+                KEY_OUT_BOLT_UTILIZATION: "Bolt Utilization",
+                KEY_OUT_BOLT_CONN_LEN: "Length of Connection (mm)",
+                KEY_OUT_PITCH: "Pitch Distance (mm)",
+                KEY_OUT_END_DIST: "End Distance (mm)",
+                KEY_OUT_GAUGE: "Gauge Distance (mm)",
+                KEY_OUT_EDGE_DIST: "Edge Distance (mm)",
+                KEY_PLATE_WIDTH: "Member Depth (mm)",
             }
             for tup in tuple_list or []:
                 if len(tup) < 4:
@@ -412,10 +427,16 @@ def create_cad_model(input_values: Dict[str, Any], section: str, session: str, e
     print(f"[LapJointBolted CAD] CAD generation completed successfully. Returning path: {file_path}")
     return file_path
 
-def create_from_input(input_values: Dict[str, Any]) -> Any:
-    """Create module instance from input"""
+def create_module() -> LapJointBolted:
+    """Create an instance of the LapJointBolted module design class and set it up for use"""
     module = LapJointBolted()
     module.set_osdaglogger(None, id="web")
+    return module
+
+
+def create_from_input(input_values: Dict[str, Any]) -> Any:
+    """Create module instance from input"""
+    module = create_module()
     validate_input(input_values)
     module.set_input_values(input_values)
     return module

@@ -6,7 +6,6 @@ from django.urls import path
 # Import from new api structure (using re-exports from __init__.py)
 from apps.core.api import (
     SaveInputFileView,
-    JWTHomeView, GoogleSSOView,
     DeleteAccountAPIView,
     ExportUserDataAPIView,
     MyDataAPIView,
@@ -14,7 +13,8 @@ from apps.core.api import (
     SaveOsiFromInputs, OpenOsiUpload, OpenOsiById, ProjectOsiDownload,
     ParseReportSections, CustomizeReport,
     DesignPreference, DesignPreferenceSync, DesignPreferenceDefaults, MaterialDetails, CompanyLogoView,
-    CADGeneration, CADDownload, CADExport
+    CADDownload, CADExport,
+    CoreImageView
 )
 from apps.core import views
 from apps.core.health import health_view
@@ -32,10 +32,9 @@ urlpatterns = [
     path('api/materialDetails/', MaterialDetails.as_view()),
     path('api/materialDetails/<int:material_id>/', MaterialDetails.as_view()),
     path('api/company-logo/', CompanyLogoView.as_view()),
+    path('api/core-images/<str:name>', CoreImageView.as_view(), name='core-image'),
     
     # Authentication and authorization
-    path('jwt/home', JWTHomeView.as_view()),  # view for testing purpose
-    path('googlesso/', GoogleSSOView.as_view()),
     path('api/auth/firebase-login/', views.FirebaseAuthView.as_view(), name="firebase_auth"),
     path('api/auth/delete-account/', DeleteAccountAPIView.as_view(), name="delete_account"),
     path('api/auth/export-data/', ExportUserDataAPIView.as_view(), name="export_data"),
@@ -64,9 +63,7 @@ urlpatterns = [
     path('api/report/parse-sections/', ParseReportSections.as_view(), name='parse-report-sections'),
     path('api/report/customize/', CustomizeReport.as_view(), name='customize-report'),
 
-    # CAD generation & download (new backend handlers)
-    path('api/design/cad', CADGeneration.as_view()),
-    path('api/design/cad/', CADGeneration.as_view()),
+    # CAD download and on-demand export
     path('api/design/downloadCad', CADDownload.as_view()),
     path('api/design/downloadCad/', CADDownload.as_view()),
     path('api/design/exportCad', CADExport.as_view()),

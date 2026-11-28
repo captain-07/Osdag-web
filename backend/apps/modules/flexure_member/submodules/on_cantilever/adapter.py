@@ -3,41 +3,30 @@ On Cantilever Beam Adapter
 Implements the business logic for the On-Cantilever-Beam flexure module.
 Uses Flexure_Cantilever from osdag_core.
 """
-from osdag_core.Common import KEY_DISP_FLEXURE2
+from osdag_core.Common import (
+    KEY_ALLOW_CLASS,
+    KEY_BEARING_LENGTH,
+    KEY_DISP_FLEXURE2,
+    KEY_DP_DESIGN_METHOD,
+    KEY_EFFECTIVE_AREA_PARA,
+    KEY_LENGTH_OVERWRITE,
+    KEY_LOAD,
+)
 from apps.core.utils import (
-    MissingKeyError, InvalidInputTypeError,
-    contains_keys, build_raw_output_dict,
+    InvalidInputTypeError, InvalidInputError,
+    build_raw_output_dict,
 )
 from osdag_core.design_type.flexural_member.flexure_cantilever import Flexure_Cantilever
 from apps.modules.flexure_member import shared as fm_shared
+from .schema import OnCantileverInput
 import json
 import traceback
-from typing import Dict, Any, List
-
-
-def get_required_keys() -> List[str]:
-    """Return all required input parameters for the module."""
-    return [
-        "Module",                   # KEY_MODULE
-        "Member.Profile",           # KEY_SEC_PROFILE
-        "Member.Designation",       # KEY_SECSIZE
-        "Material",                 # KEY_MATERIAL
-        "Member.Material",          # KEY_SEC_MATERIAL
-        "Flexure.Type",             # KEY_DESIGN_TYPE_FLEXURE (support type)
-        "Cantilever.Support",       # KEY_SUPPORT_TYPE (support restraint)
-        "Cantilever.Top",           # KEY_SUPPORT_TYPE2 (top restraint)
-        "Member.Length",            # KEY_LENGTH
-        "Load.Shear",               # KEY_SHEAR
-        "Load.Moment",              # KEY_MOMENT
-    ]
+from typing import Dict, Any
 
 
 def validate_input(input_values: Dict[str, Any]) -> None:
-    """Validate presence of required keys."""
-    required_keys = get_required_keys()
-    missing_keys = contains_keys(input_values, required_keys)
-    if missing_keys is not None:
-        raise MissingKeyError(missing_keys[0])
+    """Check the design request against the cantilever beam model. Raise ValidationError when invalid."""
+    OnCantileverInput.validate_request(input_values)
 
 
 def _create_cantilever_module() -> Flexure_Cantilever:
@@ -45,6 +34,11 @@ def _create_cantilever_module() -> Flexure_Cantilever:
     module = Flexure_Cantilever()
     module.set_osdaglogger(None, id="web")
     return module
+
+
+def create_module() -> Flexure_Cantilever:
+    """Create an instance of the Flexure_Cantilever module design class and set it up for use"""
+    return _create_cantilever_module()
 
 
 def create_from_input(input_values: Dict[str, Any]) -> Flexure_Cantilever:
@@ -55,16 +49,14 @@ def create_from_input(input_values: Dict[str, Any]) -> Flexure_Cantilever:
     from osdag_core.Common import (
         KEY_MODULE, KEY_SEC_PROFILE, KEY_SECSIZE, KEY_MATERIAL, KEY_SEC_MATERIAL,
         KEY_DESIGN_TYPE_FLEXURE, KEY_LENGTH, KEY_SHEAR, KEY_MOMENT,
-        KEY_LENGTH_OVERWRITE, KEY_EFFECTIVE_AREA_PARA, KEY_ALLOW_CLASS,
-        KEY_BEARING_LENGTH, KEY_SUPPORT_TYPE, KEY_SUPPORT_TYPE2, KEY_LOAD,
-        KEY_DP_DESIGN_METHOD,
+        KEY_SUPPORT_TYPE, KEY_SUPPORT_TYPE2,
         VALUES_SUPP_TYPE_temp,
     )
 
     module = _create_cantilever_module()
 
     # ---- Section Designation ----
-    member_designation = input_values.get('Member.Designation', '')
+    member_designation = input_values.get(KEY_SECSIZE, '')
     if isinstance(member_designation, str):
         if member_designation in ('', '[]'):
             member_designation = []
@@ -77,7 +69,7 @@ def create_from_input(input_values: Dict[str, Any]) -> Flexure_Cantilever:
         member_designation = [str(member_designation)]
 
     if not member_designation:
-        raise ValueError("No section designations provided!")
+        raise InvalidInputError("No section designations provided!")
 
     # ---- Support Type mapping ----
     # Frontend sends "Major Laterally Supported", "Minor Laterally Unsupported", "Major Laterally Unsupported"
@@ -85,7 +77,7 @@ def create_from_input(input_values: Dict[str, Any]) -> Flexure_Cantilever:
     #   [0] = 'Major Laterally Supported'
     #   [1] = 'Minor Laterally Unsupported'
     #   [2] = 'Major Laterally Unsupported'
-    flexure_type = input_values.get('Flexure.Type', VALUES_SUPP_TYPE_temp[0])
+    flexure_type = input_values.get(KEY_DESIGN_TYPE_FLEXURE, VALUES_SUPP_TYPE_temp[0])
 
     # ---- Support Restraint (Cantilever.Support) ----
     # Frontend sends values from Supprt_Restraint_list:
@@ -94,9 +86,7 @@ def create_from_input(input_values: Dict[str, Any]) -> Flexure_Cantilever:
     #   'Continous, with lateral and torsional restraint'
     #   'Restrained laterally, torsionally and against rotation on flange'
     # We map frontend values (which may have "Continuous") to core values ("Continous")
-    raw_support = input_values.get('Cantilever.Support', '')
-    if not raw_support:
-        raw_support = input_values.get('Flexure.Support_Restraint', '')
+    raw_support = input_values.get(KEY_SUPPORT_TYPE, '')
     # Map frontend display values to core values (core has typo "Continous" not "Continuous")
     support_map = {
         'Continuous, with lateral restraint to top flange': 'Continous, with lateral restraint to top flange',
@@ -113,9 +103,7 @@ def create_from_input(input_values: Dict[str, Any]) -> Flexure_Cantilever:
     # ---- Top Restraint (Cantilever.Top) ----
     # Frontend sends values from Top_Restraint_list:
     #   'Free', 'Lateral restraint to top flange', 'Torsional restraint', 'Lateral and Torsional restraint'
-    raw_top = input_values.get('Cantilever.Top', '')
-    if not raw_top:
-        raw_top = input_values.get('Flexure.Top_Restraint', '')
+    raw_top = input_values.get(KEY_SUPPORT_TYPE2, '')
     # Note: core has typo "Torsional rwstraint" (Top3)
     top_map = {
         'Free': 'Free',
@@ -128,18 +116,18 @@ def create_from_input(input_values: Dict[str, Any]) -> Flexure_Cantilever:
     cantilever_top = top_map.get(raw_top, raw_top) or 'Free'
 
     # ---- Other params ----
-    material = input_values.get('Material', 'E 250 (Fe 410 W)A')
-    sec_material = input_values.get('Member.Material', material)
-    sec_profile = input_values.get('Member.Profile', 'Beams and Columns')
-    length = float(input_values.get('Member.Length', 5000))
-    shear = input_values.get('Load.Shear', '50')
-    moment = input_values.get('Load.Moment', '100')
-    length_overwrite = input_values.get('Length.Overwrite', 'NA')
-    effective_area_para = float(input_values.get('Effective.Area_Para', 1.0))
-    allow_class = input_values.get('Optimum.Class', 'Yes')
-    bearing_length = input_values.get('Bearing.Length', 'NA')
-    loading_condition = input_values.get('Loading.Condition', 'Normal')
-    design_method = input_values.get('Design.Design_Method', 'Limit State Design')
+    material = input_values.get(KEY_MATERIAL, 'E 250 (Fe 410 W)A')
+    sec_material = input_values.get(KEY_SEC_MATERIAL, material)
+    sec_profile = input_values.get(KEY_SEC_PROFILE, 'Beams and Columns')
+    length = float(input_values.get(KEY_LENGTH, 5000))
+    shear = input_values.get(KEY_SHEAR, '50')
+    moment = input_values.get(KEY_MOMENT, '100')
+    length_overwrite = input_values.get(KEY_LENGTH_OVERWRITE, 'NA')
+    effective_area_para = float(input_values.get(KEY_EFFECTIVE_AREA_PARA, 1.0))
+    allow_class = input_values.get(KEY_ALLOW_CLASS, 'Yes')
+    bearing_length = input_values.get(KEY_BEARING_LENGTH, 'NA')
+    loading_condition = input_values.get(KEY_LOAD, 'Normal')
+    design_method = input_values.get(KEY_DP_DESIGN_METHOD, 'Limit State Design')
 
     design_dict = {
         KEY_MODULE: KEY_DISP_FLEXURE2,

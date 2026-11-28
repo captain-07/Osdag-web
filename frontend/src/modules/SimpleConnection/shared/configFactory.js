@@ -1,14 +1,16 @@
 import {
-    KEY_MODULE, KEY_MATERIAL, KEY_AXIAL, KEY_DP_DETAILING_EDGE_TYPE,
+    KEY_MODULE, KEY_MATERIAL, KEY_AXIAL, KEY_AXIAL_FORCE, KEY_DP_DETAILING_EDGE_TYPE,
     KEY_PLATE1_THICKNESS, KEY_PLATE2_THICKNESS, KEY_PLATE_WIDTH, KEY_WELD_SIZE,
     KEY_COVER_PLATE, KEY_DISP_COVER_PLT, KEY_DP_DETAILING_PACKING_PLATE,
     KEY_DISP_PLATE1_THICKNESS, KEY_DISP_PLATE_WIDTH, KEY_DP_BOLT_SLIP_FACTOR,
     KEY_DISP_PLATE2_THICKNESS, KEY_D, KEY_TYP, KEY_GRD, KEY_DP_BOLT_HOLE_TYPE,
     KEY_DP_BOLT_TYPE, KEY_DESIGN_FOR, KEY_DISP_WELD_SIZE,
-    KEY_DP_WELD_TYPE, KEY_DP_WELD_MATERIAL_G_O,
+    KEY_DP_WELD_TYPE, KEY_DP_WELD_FAB, KEY_DP_WELD_MATERIAL_G_O,
 } from "../../../constants/generated/coreKeys";
 import { validateSimpleConnectionInputs } from "./validation";
 import { validateRequiredFields } from "../../shared/utils/validation";
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from "../../shared/config/prefCoreKeys";
+import { prefText } from "../../shared/utils/prefValue";
 
 function getArrayParam(allSelectedFlag, fullList, selectedList) {
     if (allSelectedFlag) {
@@ -42,14 +44,29 @@ export function makeSimpleConnectionBoltedConfig({ sessionName, designType, hasC
             bolt_diameter: [],
             bolt_grade: [],
             bolt_type: "Bearing Bolt",
-            bolt_hole_type: "Standard",
-            bolt_slip_factor: "0.3",
             plate_width: "200",
             material: "E 250 (Fe 410 W)A",
-            detailing_edge_type: "Sheared or hand flame cut",
-            ...(hasCoverPlate ? { cover_plate: "Single-Cover", detailing_packing_plate: "Yes" } : {}),
-            bolt_tension_type: "Non Pre-tensioned",
+            ...(hasCoverPlate ? { cover_plate: "Single-Cover" } : {}),
             design_for: "Tension",
+        },
+
+        // Every form field and the core key(s) it feeds; null for a field that feeds none.
+        // The test in src/test/coreKeyMap.test.js checks this against buildSubmissionParams.
+        coreKeys: {
+            ...PREF_CORE_KEYS,
+            ...MATERIAL_CORE_KEYS,
+            module: KEY_MODULE,
+            // The builder sends the axial load as Load.Axial; the desktop .osi writes Load.Axial.Force.
+            axial_force: [KEY_AXIAL, KEY_AXIAL_FORCE],
+            plate1_thickness: KEY_PLATE1_THICKNESS,
+            plate2_thickness: KEY_PLATE2_THICKNESS,
+            plate_width: KEY_PLATE_WIDTH,
+            bolt_diameter: KEY_D,
+            bolt_grade: KEY_GRD,
+            bolt_type: KEY_TYP,
+            // Set next to material when the dock material changes, but the builder never sends it.
+            connector_material: null,
+            ...(hasCoverPlate ? { cover_plate: KEY_COVER_PLATE } : {}),
         },
 
         modalConfig: [
@@ -69,15 +86,15 @@ export function makeSimpleConnectionBoltedConfig({ sessionName, designType, hasC
             [KEY_PLATE_WIDTH]: String(inputs.plate_width),
             [KEY_MATERIAL]: String(inputs.material),
             ...(hasCoverPlate ? { [KEY_COVER_PLATE]: String(inputs.cover_plate) } : {}),
-            ...(hasCoverPlate ? { [KEY_DP_DETAILING_PACKING_PLATE]: String(inputs.detailing_packing_plate || "Yes") } : {}),
+            ...(hasCoverPlate ? { [KEY_DP_DETAILING_PACKING_PLATE]: prefText(inputs.detailing_packing_plate) } : {}),
             [KEY_AXIAL]: String(inputs.axial_force || "0"),
             [KEY_D]: getArrayParam(allSelected.bolt_diameter, lists.boltDiameterList, inputs.bolt_diameter),
             [KEY_GRD]: getArrayParam(allSelected.bolt_grade, lists.propertyClassList, inputs.bolt_grade),
             [KEY_TYP]: String(inputs.bolt_type),
-            [KEY_DP_BOLT_HOLE_TYPE]: String(inputs.bolt_hole_type),
-            [KEY_DP_BOLT_SLIP_FACTOR]: String(inputs.bolt_slip_factor),
-            [KEY_DP_DETAILING_EDGE_TYPE]: String(inputs.detailing_edge_type),
-            [KEY_DP_BOLT_TYPE]: String(inputs.bolt_tension_type),
+            [KEY_DP_BOLT_HOLE_TYPE]: prefText(inputs.bolt_hole_type),
+            [KEY_DP_BOLT_SLIP_FACTOR]: prefText(inputs.bolt_slip_factor),
+            [KEY_DP_DETAILING_EDGE_TYPE]: prefText(inputs.detailing_edge_type),
+            [KEY_DP_BOLT_TYPE]: prefText(inputs.bolt_tension_type),
             [KEY_DESIGN_FOR]: String(inputs.design_for),
         }),
 
@@ -90,10 +107,6 @@ export function makeSimpleConnectionBoltedConfig({ sessionName, designType, hasC
                         label: "Material",
                         type: "select",
                         options: "materialList",
-                        onChange: (value, inputs, setInputs, materialList) => {
-                            const material = materialList.find(item => item.id === value);
-                            setInputs({ ...inputs, material: material.Grade, connector_material: material.Grade });
-                        }
                     },
                     {
                         key: "plate1_thickness",
@@ -166,10 +179,8 @@ export function makeSimpleConnectionBoltedConfig({ sessionName, designType, hasC
 }
 
 // Shared shape for the 4 SimpleConnection welded configs (butt/lap joint welded).
-// Same hasCoverPlate axis as the bolted pair; butt-welded also carries a
-// detailing_packing_plate default alongside cover_plate (co-occurs in the
-// original butt config, so bundled under the same flag rather than split
-// into a second param).
+// Same hasCoverPlate axis as the bolted pair: butt-welded has a cover plate and
+// sends the packing plate choice when the user saved one.
 export function makeSimpleConnectionWeldedConfig({ sessionName, designType, hasCoverPlate }) {
     const config = {
         sessionName,
@@ -180,18 +191,34 @@ export function makeSimpleConnectionWeldedConfig({ sessionName, designType, hasC
             : ["Model", "Plate 1", "Plate 2", "Welds"],
 
         defaultInputs: {
-            axial_force: "60",
+            axial_force: "40",
             module: designType,
             plate1_thickness: [],
             plate2_thickness: [],
             weld_size: [],
             plate_width: "200",
             material: "E 250 (Fe 410 W)A",
-            detailing_edge_type: "Sheared or hand flame cut",
-            ...(hasCoverPlate ? { detailing_packing_plate: "No", cover_plate: "Single-Cover" } : {}),
-            weld_fab: "Shop weld",
-            weld_material_grade: "290",
+            ...(hasCoverPlate ? { cover_plate: "Single-Cover" } : {}),
             design_for: "Tension",
+        },
+
+        // Every form field and the core key(s) it feeds; null for a field that feeds none.
+        // The test in src/test/coreKeyMap.test.js checks this against buildSubmissionParams.
+        coreKeys: {
+            ...PREF_CORE_KEYS,
+            ...MATERIAL_CORE_KEYS,
+            module: KEY_MODULE,
+            // The builder sends the axial load as Load.Axial; the desktop .osi writes Load.Axial.Force.
+            axial_force: [KEY_AXIAL, KEY_AXIAL_FORCE],
+            plate1_thickness: KEY_PLATE1_THICKNESS,
+            plate2_thickness: KEY_PLATE2_THICKNESS,
+            plate_width: KEY_PLATE_WIDTH,
+            weld_size: KEY_WELD_SIZE,
+            // The builder sends the shop/field weld choice as Weld.Type; the desktop .osi calls it Weld.Fab.
+            weld_fab: [KEY_DP_WELD_TYPE, KEY_DP_WELD_FAB],
+            // Set next to material when the dock material changes, but the builder never sends it.
+            connector_material: null,
+            ...(hasCoverPlate ? { cover_plate: KEY_COVER_PLATE } : {}),
         },
 
         modalConfig: [
@@ -212,10 +239,10 @@ export function makeSimpleConnectionWeldedConfig({ sessionName, designType, hasC
             [KEY_AXIAL]: String(inputs.axial_force || "0"),
             [KEY_WELD_SIZE]: getArrayParam(allSelected.weld_size, lists.weldSizeList, inputs.weld_size),
             [KEY_DESIGN_FOR]: String(inputs.design_for),
-            [KEY_DP_WELD_TYPE]: String(inputs.weld_fab || "Shop weld"),
-            [KEY_DP_WELD_MATERIAL_G_O]: String(inputs.weld_material_grade || ""),
-            [KEY_DP_DETAILING_EDGE_TYPE]: String(inputs.detailing_edge_type),
-            ...(hasCoverPlate ? { [KEY_DP_DETAILING_PACKING_PLATE]: String(inputs.detailing_packing_plate || "No") } : {}),
+            [KEY_DP_WELD_TYPE]: prefText(inputs.weld_fab),
+            [KEY_DP_WELD_MATERIAL_G_O]: prefText(inputs.weld_material_grade),
+            [KEY_DP_DETAILING_EDGE_TYPE]: prefText(inputs.detailing_edge_type),
+            ...(hasCoverPlate ? { [KEY_DP_DETAILING_PACKING_PLATE]: prefText(inputs.detailing_packing_plate) } : {}),
         }),
 
         inputSections: [
@@ -242,10 +269,6 @@ export function makeSimpleConnectionWeldedConfig({ sessionName, designType, hasC
                         label: "Material",
                         type: "select",
                         options: "materialList",
-                        onChange: (value, inputs, setInputs, materialList) => {
-                            const material = materialList.find(item => item.id === value);
-                            setInputs({ ...inputs, material: material.Grade, connector_material: material.Grade });
-                        }
                     },
                     ...(hasCoverPlate ? [{
                         key: "cover_plate",

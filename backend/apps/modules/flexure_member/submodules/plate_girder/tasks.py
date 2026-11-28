@@ -31,6 +31,11 @@ from apps.modules.flexure_member.submodules.plate_girder.adapter import (
     create_optimization_input,
     determine_optimization_flags,
     create_module,
+    set_input_values_for_request,
+)
+from apps.modules.flexure_member.submodules.plate_girder.optimization_limits import (
+    SOFT_TIME_LIMIT,
+    TIME_LIMIT,
 )
 from osdag_core.Common import (
     KEY_MATERIAL, KEY_LENGTH, KEY_SHEAR, KEY_MOMENT, KEY_WEB_PHILOSOPHY,
@@ -95,16 +100,18 @@ def _sanitize_for_channels(obj: Any) -> Any:
     return obj
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(bind=True, max_retries=3, soft_time_limit=SOFT_TIME_LIMIT, time_limit=TIME_LIMIT)
 def run_pso_optimization(self, channel_name: str, input_data: Dict[str, Any], user_id=None):
     """
     Celery task that runs Plate Girder PSO optimization and streams results
     to a WebSocket channel identified by `channel_name`.
     """
+    from apps.core.design_dictionary import fill_request_prefs
     from apps.core.osdag_overrides import user_rows
     # Make the requesting user's custom materials visible to osdag_core.
     with user_rows(user_id):
-        return _run_pso_optimization(self, channel_name, input_data)
+        # Additional Inputs the request lacks come from the core, as for the design.
+        return _run_pso_optimization(self, channel_name, fill_request_prefs(input_data))
 
 
 def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
@@ -121,6 +128,8 @@ def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
     logger.info(f"Input keys: {list(input_data.keys())[:10]}...")
 
     channel_layer = get_channel_layer()
+    # Every event names its task, so the consumer can drop events of a run it replaced.
+    task_id = getattr(task.request, 'id', None)
     seq = 0
     last_send = 0.0
     last_heartbeat = 0.0
@@ -143,6 +152,7 @@ def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
                 channel_name,
                 {
                     "type": "pso_update",
+                    "task_id": task_id,
                     "data": _sanitize_for_channels(payload),
                 },
             )
@@ -166,6 +176,7 @@ def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
                 channel_name,
                 {
                     "type": "pso_heartbeat",
+                    "task_id": task_id,
                     "data": {
                         "sequence": seq + 1,
                         "status": "alive",
@@ -184,11 +195,11 @@ def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
 
         # Log input summary
         logger.info("INPUT SUMMARY:")
-        logger.info(f"  Member Length: {input_data.get('Member.Length', 'N/A')} mm")
-        logger.info(f"  Load - Moment: {input_data.get('Load.Moment', 'N/A')} kNm")
-        logger.info(f"  Load - Shear: {input_data.get('Load.Shear', 'N/A')} kN")
-        logger.info(f"  Material: {input_data.get('Material', 'N/A')}")
-        logger.info(f"  Web Philosophy: {input_data.get('Design.Web_Philosophy', 'N/A')}")
+        logger.info(f"  Member Length: {input_data.get(KEY_LENGTH, 'N/A')} mm")
+        logger.info(f"  Load - Moment: {input_data.get(KEY_MOMENT, 'N/A')} kNm")
+        logger.info(f"  Load - Shear: {input_data.get(KEY_SHEAR, 'N/A')} kN")
+        logger.info(f"  Material: {input_data.get(KEY_MATERIAL, 'N/A')}")
+        logger.info(f"  Web Philosophy: {input_data.get(KEY_WEB_PHILOSOPHY, 'N/A')}")
         logger.info(f"  Is Thick Web: {is_thick_web}")
         logger.info(f"  Is Symmetric: {is_symmetric}")
 
@@ -223,7 +234,7 @@ def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
         # Call set_input_values with scalar values to initialize all attributes
         # (suppress verbose core stdout so realtime streaming stays responsive)
         with _suppress_core_stdout():
-            module.set_input_values(scalar_design_dict)
+            set_input_values_for_request(module, scalar_design_dict)
 
         # Now override the thickness lists for PSO optimization
         logger.info("Overriding thickness lists for PSO optimization...")
@@ -345,6 +356,15 @@ def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
             raw_output = module.output_values(True)
         output = _to_output_dict(raw_output)
 
+        # The output dock is drawn from the module's own output list, as in the other modules.
+        try:
+            from apps.core.utils.output_layout import build_output_layout
+            with _suppress_core_stdout():
+                output_layout = build_output_layout(module, True, design_dict)
+        except Exception:
+            logger.exception("Could not build the output dock layout")
+            output_layout = None
+
         logger.info(f"  Output parameters: {len(output)}")
         logger.info("  Key outputs:")
         for key in list(output.keys())[:5]:  # Log first 5 output keys
@@ -384,12 +404,14 @@ def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
             channel_name,
             {
                 "type": "pso_complete",
+                "task_id": task_id,
                 "data": {
                     "sequence": seq,
                     "cad_paths": cad_paths,
                     "result": _sanitize_for_channels(
                         {
                             "design": output,
+                            "output_layout": output_layout,
                             "raw": raw_output,
                             "pso_result": result,
                         }
@@ -429,10 +451,10 @@ def _run_pso_optimization(task, channel_name: str, input_data: Dict[str, Any]):
             channel_name,
             {
                 "type": "pso_error",
+                "task_id": task_id,
                 "data": {
                     "sequence": seq + 1,
-                    "message": str(e),
-                    "traceback": error_traceback,
+                    "message": "The optimization failed.",
                 },
             },
         )

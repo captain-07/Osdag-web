@@ -23,14 +23,12 @@
     "Detailing.Gap": "10",
     "Load.Axial": "0",
     "Load.Shear": "80",
-    "Material": "E 250 (Fe 410 W)A",
+    "Material": "E 350 (Fe 490)",
     "Member.Supported_Section.Designation": "UB 254 x 102 x 28",
     "Member.Supported_Section.Material": "E 250 (Fe 410 W)A",
     "Member.Supporting_Section.Designation": "UC 305 x 305 x 118",
     "Member.Supporting_Section.Material": "E 250 (Fe 410 W)A",
     "Module": "Seated Angle Connection",
-    "Weld.Fab": "Shop Weld",
-    "Weld.Material_Grade_OverWrite": "410",
     "Connector.Angle_List": [
       "90 x 90 x 12"
     ],

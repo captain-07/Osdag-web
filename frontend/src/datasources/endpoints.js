@@ -1,7 +1,7 @@
 // Centralized endpoint path builders for Osdag web backend.
 // These are relative to apiBase and consumed by datasources + services.
 
-export const API_PREFIX = "api/";
+const API_PREFIX = "api/";
 
 // ----------------------
 // Projects
@@ -33,6 +33,8 @@ export const REPORTS = {
 // ----------------------
 export const MODULES = {
   options: (slug) => `${API_PREFIX}modules/${slug}/options/`, // GET
+  // GET - the output dock before any design has run
+  outputLayout: (slug) => `${API_PREFIX}modules/${slug}/output-layout/`,
   design: (slug) => `${API_PREFIX}modules/${slug}/design/`, // POST
   reportGenerateInitial: (slug) =>
     `${API_PREFIX}modules/${slug}/report/generate-initial/`, // POST
@@ -104,12 +106,5 @@ export const CATALOG = {
     `osdag-web/${designType}/${prev
       .toLowerCase()
       .replaceAll("_", "-")}/${name.toLowerCase().replaceAll("_", "-")}`,
-};
-
-// ----------------------
-// Company / assets
-// ----------------------
-export const COMPANY = {
-  logo: `${API_PREFIX}company-logo/`, // POST
 };
 

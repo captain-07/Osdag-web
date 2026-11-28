@@ -5,6 +5,8 @@ export const coverPlateBoltedConfig = makeCoverPlateBoltedConfig({
   sessionName: "Column Cover Plate Bolted Connection",
   designType: KEY_DISP_COLUMNCOVERPLATE,
   cadOptions: ["Model", "Column", "CoverPlate"],
+  memberMaterialField: "supporting_material",
   sectionOptionsKey: "columnList",
   defaultLoads: { axial: "100", moment: "70", shear: "50" },
+  defaultDesignation: "UC 305 x 305 x 118",
 });

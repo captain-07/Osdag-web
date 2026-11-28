@@ -1,7 +1,12 @@
 from celery import shared_task
 import logging
 
+from apps.core.utils.api_errors import INTERNAL_ERROR_MESSAGE, failure_result
+
 logger = logging.getLogger(__name__)
+
+# Shown in place of the 3D model when building it fails; the cause is in the server log.
+CAD_ERROR_MESSAGE = "The 3D model could not be generated."
 
 
 def get_service_class(module_name: str, submodule_slug: str):
@@ -112,6 +117,7 @@ def run_design_calculation_task(self, module_name: str, submodule_slug: str, inp
     if not ServiceClass:
         raise ValueError(f"Service class for {module_name}/{submodule_slug} not found")
 
+    from apps.core.design_dictionary import fill_request_prefs
     from apps.core.main_registry import WebMainRegistry
     from apps.core.osdag_overrides import user_rows
     from apps.core.utils.cad_helpers import generate_cad_models, get_default_sections
@@ -119,12 +125,18 @@ def run_design_calculation_task(self, module_name: str, submodule_slug: str, inp
     with user_rows(user_id):
         WebMainRegistry.start_recording()
         try:
+            # Additional Inputs the request lacks come from the core, as on the desktop. The filled
+            # dict feeds the design, the output dock and the 3D model alike.
+            inputs = fill_request_prefs(inputs)
             result = ServiceClass.calculate(
                 inputs=inputs,
                 request=None,
                 project_id=project_id,
                 user_email=user_email
             )
+        except Exception as exc:
+            # A service that lets an error escape still answers with a result the page can show.
+            result = failure_result(exc, f"Design calculation {module_name}/{submodule_slug}")
         finally:
             instances = WebMainRegistry.stop_recording()
 
@@ -152,6 +164,15 @@ def run_design_calculation_task(self, module_name: str, submodule_slug: str, inp
         result['files'] = {}
         result['hover_dict'] = {}
         result['warnings'] = []
+
+        # The output dock is built from the solved module's own output list. Without a layout
+        # the page falls back to the module's empty dock.
+        if solver is not None and result.get('success') is not False:
+            try:
+                from apps.core.utils.output_layout import build_output_layout
+                result['output_layout'] = build_output_layout(solver, design_status, inputs)
+            except Exception:
+                logger.exception(f"Could not build the output dock layout for task {self.request.id}")
 
         # Same condition the frontend applied before it asked for a 3D model.
         build_cad = (
@@ -181,7 +202,7 @@ def run_design_calculation_task(self, module_name: str, submodule_slug: str, inp
             result['warnings'] = cad['warnings']
         except Exception as exc:
             logger.exception(f"CAD generation failed for task {self.request.id}")
-            result['cad_error'] = str(exc) or type(exc).__name__
+            result['cad_error'] = CAD_ERROR_MESSAGE
 
     return result
 

@@ -1,0 +1,23 @@
+{
+  "url": "/api/modules/simple-connection/butt-joint-welded/design/",
+  "body": {
+    "inputs": {
+      "ButtJoint.CoverPlate": "Single-Cover",
+      "Design.For": "Tension",
+      "Load.Axial": "40",
+      "Material": "E 250 (Fe 410 W)A",
+      "Module": "Butt Joint Welded Connection",
+      "Plate1Thickness": "8",
+      "Plate2Thickness": "8",
+      "PlateWidth": "200",
+      "Weld.Size": [
+        "4",
+        "5",
+        "6",
+        "8",
+        "10",
+        "12"
+      ]
+    }
+  }
+}

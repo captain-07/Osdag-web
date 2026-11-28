@@ -13,7 +13,6 @@ import { DesignStatusModal } from "./DesignStatusModal";
 import HelpLinkModal from "./help/HelpLinkModal";
 import AboutOsdagModal from "./help/AboutOsdagModal";
 import { DESIGN_STATUS } from "../hooks/useDesignSubmission";
-import { UI_STRINGS } from "../../../constants/UIStrings";
 import { DESIGN_EXAMPLES_URL, ASK_QUESTION_LINK } from "./help/helpContent";
 import { useViewport } from "../hooks/useViewport";
 import { useEngineeringShortcuts } from "../hooks/useEngineeringShortcuts";
@@ -24,8 +23,8 @@ import { useDockPanels } from "../hooks/useDockPanels";
 import { useHover } from "../hooks/useHover";
 import UnifiedDropdownMenu from "../utils/UnifiedDropdownMenu";
 import { menuItems } from "../utils/moduleUtils";
-import { downloadGroupedInputsCsv, downloadRawOutputsCsv } from "../utils/groupedCsvExport";
-import { expandAllSelectedInputs } from "../utils/osiInputSerializer";
+import { downloadGroupedInputsCsv, downloadRawOutputsCsv, inputsAsRequested } from "../utils/groupedCsvExport";
+import { toDesignDictionary, getOsiSaveIdentity } from "../utils/osiSave";
 import { loadStateFromOsi } from "../utils/osiLoader";
 import { getModuleDesignPref } from "../../registry";
 import { canOpenAdditionalInputs } from "../utils/designPrefOpenGuard";
@@ -36,13 +35,13 @@ import { openOsiFile } from "../../../datasources/osiDataSource";
 import { useViewCamera } from "./cad";
 import { usePlateGirderOptimization } from "../hooks/usePlateGirderOptimization";
 import { isGuestUser } from "../../../utils/auth";
+import LabelText from "./outputDock/LabelText";
 
 // Plotly is large; load the graph only when an optimization runs
 const OptimizationGraph = lazy(() => import("./OptimizationGraph"));
 
 export const EngineeringModule = ({
   moduleConfig,
-  outputConfig,
   title,
 }) => {
   const isGuest = isGuestUser();
@@ -72,13 +71,19 @@ export const EngineeringModule = ({
 
   const {
     materialList, boltDiameterList, thicknessList,
-    propertyClassList, angleList, loadingOptions, contextData
+    propertyClassList, angleList, loadingOptions, contextData, emptyOutputLayout
   } = moduleData;
 
   const {
-    output, logs, rawCsvData, loading, renderBoolean, modelKey, status, setStatus,
+    output, outputLayout, designSafe, logs, rawCsvData, loading, renderBoolean, modelKey, status, setStatus,
     screenshotTrigger, setScreenshotTrigger, cadModelPaths, hoverDict: ctxHoverDict
   } = designStatus;
+
+  // The output dock lists the engine's outputs: the latest design's layout, or the module's
+  // empty layout before a design. Its popup buttons work only after a safe design.
+  const outputDockLayout = outputLayout || emptyOutputLayout || null;
+  const outputButtonsEnabled = !!outputLayout && designSafe === true;
+  const showOutputDock = docks.output && !!outputDockLayout && (status.step !== DESIGN_STATUS.ERROR || !!output);
 
   const {
     inputs, setInputs, extraState, setExtraState, selectionStates, setSelectionStates, allSelected, setAllSelected,
@@ -367,6 +372,14 @@ export const EngineeringModule = ({
     }
   }, [status.step, output, isRedesigning, isMobile, setDocks]);
 
+  // An unsafe design leaves the dock empty, as the desktop app does; show it with the logs.
+  useEffect(() => {
+    if (designSafe === false && !isMobile) {
+      setDocks({ output: true });
+      setDocks({ logs: true });
+    }
+  }, [designSafe, isMobile, setDocks]);
+
 
   // PSO optimization (plate girder Optimized design type). Idle for other modules.
   const {
@@ -376,9 +389,9 @@ export const EngineeringModule = ({
     setShowOptimizationGraph,
     startPsoOptimization,
   } = usePlateGirderOptimization({
-    onComplete: (formattedOutput, _rawLogs, cadPaths) => {
+    onComplete: (formattedOutput, _rawLogs, cadPaths, layout) => {
       if (formattedOutput && Object.keys(formattedOutput).length > 0) {
-        loadOutputs(formattedOutput);
+        loadOutputs(formattedOutput, layout);
       }
       if (cadPaths && Object.keys(cadPaths).length > 0) {
         loadCadModel(cadPaths);
@@ -541,33 +554,11 @@ export const EngineeringModule = ({
     }
   };
   const handleSaveInputs = async () => {
-    // Determine module_id - use designType from moduleConfig, or fallback to inputs.module
-    const module_id = moduleConfig?.designType || inputs?.module || moduleConfig?.cameraKey || KEY_DISP_SEATED_ANGLE;
-    const projectName = inputs?.project_name || inputs?.name || moduleConfig?.sessionName || 'project';
+    const { moduleId: module_id, projectName } = getOsiSaveIdentity({ moduleConfig, inputs });
 
     try {
-      const inputsForSave = expandAllSelectedInputs(inputs, allSelected, contextData);
-
-      let flatInputs = {};
-      if (moduleConfig && typeof moduleConfig.buildSubmissionParams === "function") {
-        try {
-          flatInputs = moduleConfig.buildSubmissionParams(
-            inputsForSave,
-            allSelected,
-            contextData,
-            extraState
-          ) || {};
-        } catch (e) {
-          console.warn("Failed to dynamically build flat parameters, falling back to raw inputs:", e);
-          flatInputs = { ...inputsForSave };
-        }
-      } else {
-        flatInputs = { ...inputsForSave };
-      }
-
-      // Prefix design pref overrides
-      Object.entries(designPrefOverrides || {}).forEach(([key, val]) => {
-        flatInputs[`Pref.${key}`] = val;
+      const flatInputs = toDesignDictionary({
+        moduleConfig, inputs, allSelected, contextData, extraState, designPrefOverrides,
       });
 
       // Always download-only (no backend persistence). Force inline/base64 response.
@@ -827,12 +818,13 @@ export const EngineeringModule = ({
     }
     // Database menu actions (desktop-style)
     if (name === "Download Inputs CSV" || name === "Save Inputs (.csv)") {
-      const inputsExpanded = expandAllSelectedInputs(inputs, allSelected, contextData);
-      const effectiveInputs = { ...inputsExpanded, ...(designPrefOverrides || {}) };
+      const effectiveInputs = inputsAsRequested({
+        moduleConfig, inputs, allSelected, contextData, extraState, designPrefOverrides,
+      });
       const moduleId = moduleConfig?.designType || inputs?.module || moduleConfig?.cameraKey || KEY_DISP_SEATED_ANGLE;
       return downloadGroupedInputsCsv({
         moduleConfig,
-        inputs: inputsExpanded,
+        inputs,
         effectiveInputs,
         designPrefOverrides,
         extraState,
@@ -974,6 +966,7 @@ export const EngineeringModule = ({
                 isExistingProject={!!projectIdFromUrl}
                 moduleConfig={moduleConfig}
                 extraState={extraState}
+                designPrefOverrides={designPrefOverrides}
               />
             ))}
 
@@ -1229,7 +1222,7 @@ export const EngineeringModule = ({
         <div className={`
           flex-1 flex flex-col relative min-w-0
           ${isMobile && (docks.input || docks.output) ? 'hidden' : 'flex'}
-          ${!isMobile && !(docks.output && outputConfig && status.step !== DESIGN_STATUS.ERROR) ? 'xl:pr-[40px]' : ''}
+          ${!isMobile && !showOutputDock ? 'xl:pr-[40px]' : ''}
         `}>
           {/* Options Container - Show after design is complete. On desktop, show even when docks are open. On mobile, only show when CAD is visible */}
           {showOptionsContainer && output && (isMobile ? docks.cad : true) && (
@@ -1353,7 +1346,7 @@ ${!isMobile ? (docks.output ? 'pr-0' : 'pr-[40px]') : ''}
         </div>
 
         {/* Right - Output Dock */}
-        {docks.output && outputConfig && status.step !== DESIGN_STATUS.ERROR ? (
+        {showOutputDock ? (
           <div
             className={`
               fixed inset-0 z-50 h-full pt-[100px] pb-14
@@ -1363,18 +1356,8 @@ ${!isMobile ? (docks.output ? 'pr-0' : 'pr-[40px]') : ''}
             `}
           >
             <BaseOutputDock
-              output={output}
-              outputConfig={outputConfig}
-              title={title || UI_STRINGS.OUTPUT_DOCK}
-              extraState={{
-                ...extraState,
-                cadModelPaths,
-                renderCadModel: renderBoolean,
-                connectivity: inputs?.connectivity,
-                member_designation: inputs?.member_designation,
-                designation: inputs?.member_designation,
-                weld_type: inputs?.weld_type
-              }}
+              layout={outputDockLayout}
+              buttonsEnabled={outputButtonsEnabled}
               handleCreateDesignReport={handleCreateDesignReport}
               saveOutput={saveOutput}
             />
@@ -1505,6 +1488,7 @@ ${!isMobile ? (docks.output ? 'pr-0' : 'pr-[40px]') : ''}
           >
             <DesignPrefSections
               module={moduleConfig.sessionName}
+              moduleConfig={moduleConfig}
               inputs={inputs}
               setInputs={setInputs}
               setDesignPrefModalStatus={setDesignPrefModalStatus}
@@ -1620,7 +1604,7 @@ ${!isMobile ? (docks.output ? 'pr-0' : 'pr-[40px]') : ''}
             boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
           }}
         >
-          {hoverText}
+          <LabelText>{hoverText}</LabelText>
         </div>
       )}
       {projectCreationModal}

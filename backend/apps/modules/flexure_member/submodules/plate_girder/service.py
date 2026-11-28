@@ -2,14 +2,17 @@
 Plate Girder Service - Business logic layer
 Bridges between API and osdag_core
 """
+from apps.core.utils.api_errors import failure_result
 from .adapter import validate_input, generate_output, create_cad_model, create_from_input
 from apps.core import catalog
 from apps.core.models import CustomMaterials
+from .schema import PlateGirderInput
 import traceback
 
 
 class PlateGirderService:
     """Service class for Plate Girder module"""
+    input_model = PlateGirderInput
     
     @staticmethod
     def calculate(inputs: dict, request=None, project_id=None, user_email=None) -> dict:
@@ -37,20 +40,7 @@ class PlateGirderService:
             }
 
         except Exception as e:
-            error_msg = str(e)
-            if hasattr(e, 'error') and e.error is not None:
-                error_msg = str(e.error)
-            elif hasattr(e, 'args') and len(e.args) > 0:
-                error_msg = str(e.args[0])
-
-            traceback.print_exc()
-
-            return {
-                'data': {},
-                'logs': [],
-                'success': False,
-                'error': error_msg
-            }
+            return failure_result(e, "PlateGirderService calculation")
     
     @staticmethod
     def get_cad_model(inputs: dict, section: str, session: str, module=None) -> str:

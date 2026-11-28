@@ -3,12 +3,16 @@ Struts Welded to End Gusset - Design Adapter
 Implements the business logic for compression member welded design
 """
 # Module identifier for CommonDesignLogic (used for CAD generation)
-KEY_DISP_STRUT_WELDED_END_GUSSET = "Struts Welded to End Gusset"
 
+from apps.modules.compression_member.submodules.struts_welded.schema import WeldedStrutInput
+from osdag_core.Common import (
+    KEY_DISP_STRUT_WELDED_END_GUSSET,
+    KEY_PLATETHK,
+    KEY_SECSIZE,
+)
 from apps.core.utils import (
     validate_arr, validate_num, validate_string,
-    MissingKeyError, InvalidInputTypeError,
-    contains_keys, custom_list_validation, float_able, int_able, is_yes_or_no, validate_list_type,
+    InvalidInputTypeError,
     write_stl, build_raw_output_dict
 )
 from OCC.Core import BRepTools
@@ -22,100 +26,13 @@ from osdag_core.design_type.compression_member.compression_welded import Compres
 import sys
 import os
 import typing
-from typing import Dict, Any, List
+from typing import Dict, Any
 import json
 import traceback
 
-def get_required_keys() -> List[str]:
-    """Return all required input parameters for the module."""
-    return [
-        "Member.Profile",           # KEY_SEC_PROFILE
-        "Member.Designation",       # KEY_SECSIZE
-        "Material",                 # KEY_MATERIAL
-        "Member.Material",          # KEY_SEC_MATERIAL
-        "Connector.Plate.Thickness_List",  # KEY_PLATETHK
-        "Connector.Material",       # KEY_CONNECTOR_MATERIAL
-        "Design.Design_Method",     # KEY_DP_DESIGN_METHOD
-        "Load.Axial",               # KEY_AXIAL
-        "Member.Length",            # KEY_LENGTH
-        "Conn_Location",            # KEY_LOCATION
-        "Member.End_1",             # KEY_END1
-        "Member.End_2",             # KEY_END2
-        "Module"                    # KEY_MODULE
-    ]
-
-
 def validate_input(input_values: Dict[str, Any]) -> None:
-    """Validate type for all values in design dict. Raise error when invalid"""
-    required_keys = get_required_keys()
-    missing_keys = contains_keys(input_values, required_keys)
-    if missing_keys is not None:
-        raise MissingKeyError(missing_keys[0])
-
-    # Validate Connector.Material
-    if not isinstance(input_values["Connector.Material"], str):
-        raise InvalidInputTypeError("Connector.Material", "str")
-
-    # Validate Design.Design_Method
-    if not isinstance(input_values["Design.Design_Method"], str):
-        raise InvalidInputTypeError("Design.Design_Method", "str")
-
-    # Validate Load.Axial
-    load_axial = input_values["Load.Axial"]
-    if (not isinstance(load_axial, str)
-            or not int_able(load_axial)):
-        raise InvalidInputTypeError("Load.Axial", "str where str can be converted to int")
-
-    # Validate Material
-    if not isinstance(input_values["Material"], str):
-        raise InvalidInputTypeError("Material", "str")
-
-    # Validate Member.Profile
-    if not isinstance(input_values["Member.Profile"], str):
-        raise InvalidInputTypeError("Member.Profile", "str")
-
-    # Validate Member.Designation
-    member_designation = input_values.get("Member.Designation")
-    if isinstance(member_designation, list):
-        if not validate_list_type(member_designation, str):
-            raise InvalidInputTypeError("Member.Designation", "non-empty List[str]")
-        stripped = [str(x).strip() for x in member_designation if str(x).strip() != ""]
-        if not stripped:
-            raise InvalidInputTypeError("Member.Designation", "non-empty List[str]")
-    elif isinstance(member_designation, str):
-        s = member_designation.strip()
-        if not s or s.lower() == "all":
-            raise InvalidInputTypeError(
-                "Member.Designation",
-                "non-empty str (single section) or non-empty List[str]",
-            )
-    else:
-        raise InvalidInputTypeError("Member.Designation", "str or List[str]")
-
-    # Validate Member.Length
-    if not isinstance(input_values["Member.Length"], str):
-        raise InvalidInputTypeError("Member.Length", "str")
-
-    # Validate Conn_Location
-    if not isinstance(input_values["Conn_Location"], str):
-        raise InvalidInputTypeError("Conn_Location", "str")
-
-    # Validate End Conditions
-    if not isinstance(input_values["Member.End_1"], str):
-        raise InvalidInputTypeError("Member.End_1", "str")
-    if not isinstance(input_values["Member.End_2"], str):
-        raise InvalidInputTypeError("Member.End_2", "str")
-
-    # Validate Module
-    if not isinstance(input_values["Module"], str):
-        raise InvalidInputTypeError("Module", "str")
-
-    # Validate Connector.Plate.Thickness_List
-    connector_plate_thicknesslist = input_values["Connector.Plate.Thickness_List"]
-    if (not isinstance(connector_plate_thicknesslist, list)
-            or not validate_list_type(connector_plate_thicknesslist, str)
-            or not custom_list_validation(connector_plate_thicknesslist, int_able)):
-        raise InvalidInputTypeError("Connector.Plate.Thickness_List", "List[str] where all items can be converted to int")
+    """Raise ValidationError naming every bad key. The HTTP request path runs the same model."""
+    WeldedStrutInput.validate_request(input_values)
 
 
 def create_module() -> Compression_welded:
@@ -130,47 +47,21 @@ def create_from_input(input_values: Dict[str, Any]) -> Compression_welded:
     module = create_module()
     
     # Map 'Connector.Plate.Thickness_List' list to a single float-able thickness for set_input_values
-    if isinstance(input_values.get("Connector.Plate.Thickness_List", None), list) and input_values["Connector.Plate.Thickness_List"]:
-        input_values["Connector.Plate.Thickness_List"] = input_values["Connector.Plate.Thickness_List"][0]
-    elif isinstance(input_values.get("Connector.Plate.Thickness_List", None), str):
+    if isinstance(input_values.get(KEY_PLATETHK, None), list) and input_values[KEY_PLATETHK]:
+        input_values[KEY_PLATETHK] = input_values[KEY_PLATETHK][0]
+    elif isinstance(input_values.get(KEY_PLATETHK, None), str):
         pass
     else:
-        input_values["Connector.Plate.Thickness_List"] = "8.0"
+        input_values[KEY_PLATETHK] = "8.0"
 
     # Core assigns self.sizelist = design_dictionary[KEY_SECSIZE]; must be a list of designation strings
-    md = input_values.get("Member.Designation")
+    md = input_values.get(KEY_SECSIZE)
     if isinstance(md, str):
-        input_values["Member.Designation"] = [md.strip()]
+        input_values[KEY_SECSIZE] = [md.strip()]
     elif isinstance(md, list):
-        input_values["Member.Designation"] = [
+        input_values[KEY_SECSIZE] = [
             str(x).strip() for x in md if x is not None and str(x).strip() != ""
         ]
-    
-    # Map frontend/required keys to core expected keys (End_1 and End_2 are required by brackets)
-    input_values["End_1"] = input_values.get("Member.End_1", "Fixed")
-    input_values["End_2"] = input_values.get("Member.End_2", "Fixed")
-    
-    # Set default values for design preferences if they are not already set
-    if "Optimum.AllowUR" not in input_values:
-        input_values["Optimum.AllowUR"] = "1.0"
-    if "Effective.Area_Para" not in input_values:
-        input_values["Effective.Area_Para"] = "1.0"
-    if " Out_of_Plane" not in input_values:
-        input_values[" Out_of_Plane"] = "1.0"
-    if " In_Plane" not in input_values:
-        input_values[" In_Plane"] = "1.0"
-    if "Load.Type" not in input_values:
-        input_values["Load.Type"] = "Concentric Load"
-    if "Bolt.Number" not in input_values:
-        input_values["Bolt.Number"] = "1.0"
-    if "Design.Design_Method" not in input_values:
-        input_values["Design.Design_Method"] = "Limit State Design"
-    
-    # Weld fabrication/grade defaults
-    if "Weld.Fab" not in input_values:
-        input_values["Weld.Fab"] = "Shop Weld"
-    if "Weld.Material_Grade_OverWrite" not in input_values:
-        input_values["Weld.Material_Grade_OverWrite"] = ""
 
     module.set_input_values(input_values)
     # Restore the display name for reports (set_input_values overrides self.module with the raw KEY_MODULE value)

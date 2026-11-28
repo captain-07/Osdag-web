@@ -1,133 +1,283 @@
 """
-Design-preference sync merge for web and desktop-aligned semantics.
+Design-preference sync merge, on core keys.
 
-Pure functions + module rules keyed by sessionName (module string from EngineeringModule).
+``inputs`` and ``resolved_inputs`` are keyed by the core keys of the module (``Material``,
+``Member.Supporting_Section.Material``, ``Bolt.TensionType``...), and the module is a module id
+(``KEY_DISP_*`` from ``osdag_core/Common.py``). Which keys are linked, defaulted and looked up in
+the catalog comes from the core's own tables through ``apps.core.design_dictionary.pref_tables``:
+
+* material sync: the 'Input Dock' rows of ``input_dictionary_without_design_pref()`` (dock key ->
+  pref keys), plus the computed keys that just echo the dock material (``Connector.Material``);
+* defaults: ``get_values_for_design_pref`` (``design_dictionary.computed_value``) for the keys in
+  ``SYNC_DEFAULT_KEYS``;
+* section details: the rows of ``refresh_input_dock()`` (designation key, catalog table, and the
+  master key that selects the table).
+
+The frontend turns its form field names into core keys before the request and back after the
+answer (``frontend/src/modules/shared/utils/prefSyncKeys.js``); nothing here knows a web name.
+
+Where the core's tables and the web's old rules disagree, the old behaviour is kept in the small
+``LEGACY_*`` tables below, so the goldens in ``tests/test_design_pref_sync_golden.py`` stay valid.
+Each of those rows is a decision still to be taken (see ``documentation`` chapter 2 and the test
+``test_design_pref_sync_overrides.py``).
+
+Operations: open = merge rules onto current inputs; refresh = driving-input wins (invalidates
+material copies); save = apply draft then preserve user choices; reset = contextual defaults from
+driver material only.
 """
 from copy import deepcopy
 from typing import Any, Dict, List, Optional, Tuple
 
-# Operations: open = merge rules onto current inputs; refresh = driving-input wins (invalidates material copies);
-# save = apply draft then preserve user choices; reset = contextual defaults from driver material only.
-VALID_OPERATIONS = frozenset({"open", "refresh", "save", "reset"})
-
-
-import importlib
+from apps.core import catalog, design_dictionary
+from apps.core.design_dictionary import CORE_CLASSES
 
 from osdag_core.Common import (
-    KEY_DISP_FINPLATE, KEY_DISP_HEADERPLATE, KEY_DISP_CLEATANGLE, KEY_DISP_SEATED_ANGLE,
+    KEY_ANGLE_LIST,
+    KEY_BOTTOM_FLANGE_THICKNESS_PG,
+    KEY_CONNECTOR_MATERIAL,
+    KEY_DESIGN_FOR,
+    KEY_DIA_ANCHOR_ICF,
+    KEY_DIA_ANCHOR_OCF,
+    KEY_DISP_BASE_PLATE,
+    KEY_DISP_BEAMCOVERPLATE,
+    KEY_DISP_BEAMCOVERPLATEWELD,
+    KEY_DISP_CLEATANGLE,
+    KEY_DISP_COLUMNCOVERPLATE,
+    KEY_DISP_COLUMNCOVERPLATEWELD,
+    KEY_DISP_COLUMNENDPLATE,
+    KEY_DISP_COMPRESSION_COLUMN,
+    KEY_DISP_FINPLATE,
+    KEY_DISP_FLEXURE,
+    KEY_DISP_FLEXURE2,
+    KEY_DISP_PLATE_GIRDER_WELDED,
+    KEY_DISP_SEATED_ANGLE,
+    KEY_DISP_STRUT_BOLTED_END_GUSSET,
+    KEY_DISP_STRUT_WELDED_END_GUSSET,
+    KEY_DISP_TENSION_BOLTED,
+    KEY_DISP_TENSION_WELDED,
+    KEY_DP_ANCHOR_BOLT_DESIGNATION_ICF,
+    KEY_DP_ANCHOR_BOLT_DESIGNATION_OCF,
+    KEY_DP_ANCHOR_BOLT_FRICTION,
+    KEY_DP_ANCHOR_BOLT_GALVANIZED_ICF,
+    KEY_DP_ANCHOR_BOLT_GALVANIZED_OCF,
+    KEY_DP_ANCHOR_BOLT_HOLE_TYPE_ICF,
+    KEY_DP_ANCHOR_BOLT_HOLE_TYPE_OCF,
+    KEY_DP_ANCHOR_BOLT_LENGTH_ICF,
+    KEY_DP_ANCHOR_BOLT_LENGTH_OCF,
+    KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_ICF,
+    KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_OCF,
+    KEY_DP_ANCHOR_BOLT_TYPE_ICF,
+    KEY_DP_ANCHOR_BOLT_TYPE_OCF,
+    KEY_DP_BOLT_HOLE_TYPE,
+    KEY_DP_BOLT_SLIP_FACTOR,
+    KEY_DP_BOLT_TYPE,
+    KEY_DP_DESIGN_BASE_PLATE,
+    KEY_DP_DESIGN_METHOD,
+    KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
+    KEY_DP_DETAILING_EDGE_TYPE,
+    KEY_DP_DETAILING_GAP,
+    KEY_DP_DETAILING_PACKING_PLATE,
+    KEY_DP_WELD_FAB,
+    KEY_DP_WELD_MATERIAL_G_O,
+    KEY_MATERIAL,
+    KEY_OVERALL_DEPTH_PG,
+    KEY_OVERALL_DEPTH_PG_TYPE,
+    KEY_SEC_MATERIAL,
+    KEY_SEC_PROFILE,
+    KEY_SECSIZE,
+    KEY_ST_KEY_MATERIAL,
+    KEY_SUPTDSEC,
+    KEY_SUPTDSEC_MATERIAL,
+    KEY_SUPTNGSEC,
+    KEY_SUPTNGSEC_MATERIAL,
+    KEY_TOP_FLANGE_THICKNESS_PG,
+    KEY_WEB_THICKNESS_PG,
+    KEY_BOTTOM_Bflange_PG,
+    KEY_TOP_Bflange_PG,
 )
 
-from apps.core import catalog
+VALID_OPERATIONS = frozenset({"open", "refresh", "save", "reset"})
 
-_CORE_CLASS_MAP = {
-    KEY_DISP_FINPLATE: ("osdag_core.design_type.connection.fin_plate_connection", "FinPlateConnection"),
-    KEY_DISP_CLEATANGLE: ("osdag_core.design_type.connection.cleat_angle_connection", "CleatAngleConnection"),
-    KEY_DISP_SEATED_ANGLE: ("osdag_core.design_type.connection.seated_angle_connection", "SeatedAngleConnection"),
-    "Beam to Column End Plate Connection": ("osdag_core.design_type.connection.beam_column_end_plate", "BeamColumnEndPlate"),
-    "Beam Beam End Plate Connection": ("osdag_core.design_type.connection.beam_beam_end_plate_splice", "BeamBeamEndPlateSplice"),
-    "Column Cover Plate Bolted Connection": ("osdag_core.design_type.connection.column_cover_plate", "ColumnCoverPlate"),
-    "Beam Cover Plate Bolted Connection": ("osdag_core.design_type.connection.beam_cover_plate", "BeamCoverPlate"),
-    "Column Cover Plate Welded Connection": ("osdag_core.design_type.connection.column_cover_plate_weld", "ColumnCoverPlateWeld"),
-    "Beam Cover Plate Welded Connection": ("osdag_core.design_type.connection.beam_cover_plate_weld", "BeamCoverPlateWeld"),
-    "Column Column End Plate Connection": ("osdag_core.design_type.connection.column_end_plate", "ColumnEndPlate"),
-    "Base Plate": ("osdag_core.design_type.connection.base_plate_connection", "BasePlateConnection"),
-    "Simply Supported Beam Design": ("osdag_core.design_type.flexural_member.flexure", "Flexure"),
-    "On Cantilever Beam Design": ("osdag_core.design_type.flexural_member.flexure_cantilever", "Flexure_Cantilever"),
-    "Purlin Design": ("osdag_core.design_type.flexural_member.flexure_purlin", "Flexure_Purlin"),
-    "Compression Member Design": ("osdag_core.design_type.compression_member.compression_welded", "Compression_welded"),
-    "Axially Loaded Column": ("osdag_core.design_type.compression_member.compression_column", "ColumnDesign"),
-    "Struts Bolted to End Gusset": ("osdag_core.design_type.compression_member.compression_bolted", "Compression_bolted"),
-    "Struts Welded to End Gusset": ("osdag_core.design_type.compression_member.compression_welded", "Compression_welded"),
-    "Tension Member Bolted Design": ("osdag_core.design_type.tension_member.tension_bolted", "Tension_bolted"),
-    "Tension Member Welded Design": ("osdag_core.design_type.tension_member.tension_welded", "Tension_welded"),
-    "Butt Joint Bolted": ("osdag_core.design_type.connection.butt_joint_bolted", "ButtJointBolted"),
-    "Lap Joint Bolted": ("osdag_core.design_type.connection.lap_joint_bolted", "LapJointBolted"),
-    "Butt Joint Welded": ("osdag_core.design_type.connection.butt_joint_welded", "ButtJointWelded"),
-    "Lap Joint Welded": ("osdag_core.design_type.connection.lap_joint_welded", "LapJointWelded"),
+# The modules whose web form holds Member.Material as the material of one section tab: that tab shows
+# the properties of Member.Material (the saved one), not of the dock Material.
+MEMBER_MATERIAL_TAB = {
+    KEY_DISP_TENSION_BOLTED: "supported",
+    KEY_DISP_TENSION_WELDED: "supported",
+    KEY_DISP_STRUT_BOLTED_END_GUSSET: "supported",
+    KEY_DISP_STRUT_WELDED_END_GUSSET: "supported",
+    KEY_DISP_FLEXURE: "supporting",
+    KEY_DISP_BASE_PLATE: "supporting",
+    KEY_DISP_FLEXURE2: "supporting",
+    KEY_DISP_COLUMNENDPLATE: "supporting",
+    KEY_DISP_COLUMNCOVERPLATE: "supporting",
+    KEY_DISP_COLUMNCOVERPLATEWELD: "supporting",
+    KEY_DISP_BEAMCOVERPLATE: "supported",
+    KEY_DISP_BEAMCOVERPLATEWELD: "supported",
+    # The Girder Properties tab: the web reads the material properties of the supporting role.
+    KEY_DISP_PLATE_GIRDER_WELDED: "supporting",
 }
 
-_FRONTEND_TO_CORE_KEY_MAP = {
-    "bolt_tension_type": "Bolt.TensionType",
-    "bolt_hole_type": "Bolt.Bolt_Hole_Type",
-    "bolt_slip_factor": "Bolt.Slip_Factor",
-    "weld_fab": "Weld.Fab",
-    "weld_material_grade": "Weld.Material_Grade_OverWrite",
-    "detailing_edge_type": "Detailing.Edge_type",
-    "detailing_gap": "Detailing.Gap",
-    "detailing_corr_status": "Detailing.Corrosive_Influences",
-    "detailing_packing_plate": "Detailing.Packing_Plate",
-    "design_method": "Design.Design_Method",
-    "design_for": "Design.Design_For",
-    
-    # Base Plate specific:
-    "DesignPreferences.Anchor_Bolt.OCF.Designation": "DesignPreferences.Anchor_Bolt.OCF.Designation",
-    "DesignPreferences.Anchor_Bolt.OCF.Type": "DesignPreferences.Anchor_Bolt.OCF.Type",
-    "DesignPreferences.Anchor_Bolt.OCF.Galvanized": "DesignPreferences.Anchor_Bolt.OCF.Galvanized",
-    "DesignPreferences.Anchor_Bolt.OCF.Bolt_Hole_Type": "DesignPreferences.Anchor_Bolt.OCF.Bolt_Hole_Type",
-    "DesignPreferences.Anchor_Bolt.OCF.Length": "DesignPreferences.Anchor_Bolt.OCF.Length",
-    "DesignPreferences.Anchor_Bolt.OCF.Material_Grade_OverWrite": "DesignPreferences.Anchor_Bolt.OCF.Material_Grade_OverWrite",
-    "DesignPreferences.Anchor_Bolt.ICF.Designation": "DesignPreferences.Anchor_Bolt.ICF.Designation",
-    "DesignPreferences.Anchor_Bolt.ICF.Type": "DesignPreferences.Anchor_Bolt.ICF.Type",
-    "DesignPreferences.Anchor_Bolt.ICF.Galvanized": "DesignPreferences.Anchor_Bolt.ICF.Galvanized",
-    "DesignPreferences.Anchor_Bolt.ICF.Bolt_Hole_Type": "DesignPreferences.Anchor_Bolt.ICF.Bolt_Hole_Type",
-    "DesignPreferences.Anchor_Bolt.ICF.Length": "DesignPreferences.Anchor_Bolt.ICF.Length",
-    "DesignPreferences.Anchor_Bolt.ICF.Material_Grade_OverWrite": "DesignPreferences.Anchor_Bolt.ICF.Material_Grade_OverWrite",
-    "DesignPreferences.Anchor_Bolt.Friction_coefficient": "DesignPreferences.Anchor_Bolt.Friction_coefficient",
-    "DesignPreferences.Design.Base_Plate": "DesignPreferences.Design.Base_Plate",
+# A material grade the core can look up; used when the dock has none yet.
+_FALLBACK_GRADE = "E 250 (Fe 410 W)A"
+
+# The three roles of ``material_details`` and ``section_details`` in the response.
+MATERIAL_ROLE_KEYS = {
+    "connector": KEY_CONNECTOR_MATERIAL,
+    "supported": KEY_SUPTDSEC_MATERIAL,
+    "supporting": KEY_SUPTNGSEC_MATERIAL,
 }
 
-def _get_core_defaults(module_session_name: str, inputs: Dict[str, Any], grade: str) -> Dict[str, Any]:
-    defaults = {}
-    if module_session_name not in _CORE_CLASS_MAP:
-        return defaults
 
-    try:
-        material_grade = grade or inputs.get("connector_material") or inputs.get("material") or inputs.get("member_material") or "E 250 (Fe 410 W)A"
-        if not material_grade or material_grade == "Select Material":
-            material_grade = "E 250 (Fe 410 W)A"
-            
-        core_inputs = {
-            "Material": material_grade,
-            "Stiffener_Key.Material": material_grade,
-            "Anchor Bolt.OCF.Diameter": [20],
-            "Anchor Bolt.ICF.Diameter": [20],
-            "Base_Plate.Material_St_Sk": material_grade,
-            "Material_St_Sk": material_grade,
-        }
-        for k, v in inputs.items():
-            if k in _FRONTEND_TO_CORE_KEY_MAP:
-                core_inputs[_FRONTEND_TO_CORE_KEY_MAP[k]] = v
-            else:
-                core_inputs[k] = v
+# --------------------------------------------------------------------------------------------
+# Old web behaviour kept where the core's tables disagree (decisions still to be taken).
+# A module not listed uses the core tables. See test_design_pref_sync_overrides.py for the list.
+# --------------------------------------------------------------------------------------------
 
-        module_path, class_name = _CORE_CLASS_MAP[module_session_name]
-        mod = importlib.import_module(module_path)
-        cls = getattr(mod, class_name)
-        instance = cls()
-        if hasattr(instance, "set_osdaglogger"):
-            instance.set_osdaglogger(None, id="web")
-        
-        # Set missing attributes to prevent AttributeError in get_values_for_design_pref
-        if not hasattr(instance, "design_status"):
-            instance.design_status = False
-        if not hasattr(instance, "load_axial_tension"):
-            instance.load_axial_tension = 0.0
-        if not hasattr(instance, "load_moment_minor"):
-            instance.load_moment_minor = 0.0
+# module id -> ordered [(driver key, [target keys])]; the first driver with a value wins.
+# These are the rules of the old web table (_MATERIAL_SYNC_RULES), written in core keys. Where the
+# old table named a field that feeds no core key (member_material in most modules) that driver is
+# gone. The core's own table for each module is core_sync_rules(module_id); the test
+# test_design_pref_sync_overrides.py lists how each differs.
+_M, _S, _D, _C = KEY_MATERIAL, KEY_SUPTNGSEC_MATERIAL, KEY_SUPTDSEC_MATERIAL, KEY_CONNECTOR_MATERIAL
+_MEMBER_RULES = [(_M, [_S, _D, _C])]
+LEGACY_SYNC_RULES: Dict[str, List[Tuple[str, List[str]]]] = {
+    KEY_DISP_COMPRESSION_COLUMN: _MEMBER_RULES,
+}
 
-        for frontend_key, core_key in _FRONTEND_TO_CORE_KEY_MAP.items():
-            try:
-                val = instance.get_values_for_design_pref(core_key, core_inputs)
-                if val is not None:
-                    if isinstance(val, str):
-                        val = val.strip()
-                    defaults[frontend_key] = val
-            except Exception:
-                pass
-    except Exception as e:
-        pass
-    return defaults
+# module id -> {role: [section source, ...]}; a section source is
+# {"key": designation key, "master": key choosing the row or None, "values": [...] or None, "tables": (names,)}.
+# The old web table (_SECTION_KEY_MAP) where the core's refresh_input_dock() says otherwise.
+_BEAMS_THEN_COLUMNS = {"supporting": [{"key": KEY_SECSIZE, "master": None, "values": None, "tables": ("Beams", "Columns")}]}
+_ANGLES_OR_CHANNELS = {
+    "supported": [
+        {"key": KEY_SECSIZE, "master": KEY_SEC_PROFILE, "values": ["Channels", "Back to Back Channels"],
+         "tables": ("Channels",)},
+        {"key": KEY_SECSIZE, "master": None, "values": None, "tables": ("Angles",)},
+    ],
+}
+LEGACY_SECTION_SOURCES: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
+    # The core has no refresh_input_dock() rows for flexure: the old web looked in beams, then columns.
+    KEY_DISP_FLEXURE: _BEAMS_THEN_COLUMNS,
+    KEY_DISP_FLEXURE2: _BEAMS_THEN_COLUMNS,
+    # The core offers columns only; the web also offers beams for this module (test_additional_inputs_sections).
+    KEY_DISP_COMPRESSION_COLUMN: {
+        "supporting": [{"key": KEY_SECSIZE, "master": None, "values": None, "tables": ("Columns", "Beams")}],
+    },
+    # Core defects: refresh_input_dock() lists the channel profiles under the 'Angles' table (struts
+    # bolted) and gives its two rows (Angles, Channels) no master key (tension welded). The old web
+    # looked in channels for a channel profile.
+    KEY_DISP_STRUT_BOLTED_END_GUSSET: _ANGLES_OR_CHANNELS,
+    KEY_DISP_TENSION_WELDED: _ANGLES_OR_CHANNELS,
+}
 
+# The keys the sync asks the core to default, in the order the old web table listed them. The core
+# computes more (Optimum.*, loads...) and does not list some of these for every module (Weld.Fab for a
+# bolted one), but the old sync asked the class for every one of them and kept the answers.
+SYNC_DEFAULT_KEYS = (
+    KEY_DP_BOLT_TYPE,
+    KEY_DP_BOLT_HOLE_TYPE,
+    KEY_DP_BOLT_SLIP_FACTOR,
+    KEY_DP_WELD_FAB,
+    KEY_DP_WELD_MATERIAL_G_O,
+    KEY_DP_DETAILING_EDGE_TYPE,
+    KEY_DP_DETAILING_GAP,
+    KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
+    KEY_DP_DETAILING_PACKING_PLATE,
+    KEY_DP_DESIGN_METHOD,
+    KEY_DESIGN_FOR,
+    KEY_DP_ANCHOR_BOLT_DESIGNATION_OCF,
+    KEY_DP_ANCHOR_BOLT_TYPE_OCF,
+    KEY_DP_ANCHOR_BOLT_GALVANIZED_OCF,
+    KEY_DP_ANCHOR_BOLT_HOLE_TYPE_OCF,
+    KEY_DP_ANCHOR_BOLT_LENGTH_OCF,
+    KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_OCF,
+    KEY_DP_ANCHOR_BOLT_DESIGNATION_ICF,
+    KEY_DP_ANCHOR_BOLT_TYPE_ICF,
+    KEY_DP_ANCHOR_BOLT_GALVANIZED_ICF,
+    KEY_DP_ANCHOR_BOLT_HOLE_TYPE_ICF,
+    KEY_DP_ANCHOR_BOLT_LENGTH_ICF,
+    KEY_DP_ANCHOR_BOLT_MATERIAL_G_O_ICF,
+    KEY_DP_ANCHOR_BOLT_FRICTION,
+    KEY_DP_DESIGN_BASE_PLATE,
+)
+
+
+# --------------------------------------------------------------------------------------------
+# Tables from the core
+# --------------------------------------------------------------------------------------------
+
+def _is_material_key(key: str) -> bool:
+    return key == KEY_MATERIAL or key.endswith(".Material")
+
+
+def echo_keys(module_id: str) -> List[str]:
+    """Computed keys whose value is just the dock material (``Connector.Material``)."""
+    return list(_echo_keys(module_id))
+
+
+_ECHO_CACHE: Dict[str, Tuple[str, ...]] = {}
+
+
+def _echo_keys(module_id: str) -> Tuple[str, ...]:
+    if module_id not in _ECHO_CACHE:
+        answers = design_dictionary.derive_computed(module_id, {KEY_MATERIAL: _FALLBACK_GRADE})
+        _ECHO_CACHE[module_id] = tuple(k for k, v in answers.items() if v == _FALLBACK_GRADE)
+    return _ECHO_CACHE[module_id]
+
+
+def core_sync_rules(module_id: str) -> List[Tuple[str, List[str]]]:
+    """
+    Material sync rules read from the core: every 'Input Dock' row whose dock key is a material
+    gives ``(dock key, pref keys + the computed keys that echo the dock material)``.
+    """
+    tables = design_dictionary.pref_tables(module_id)
+    echoes = list(_echo_keys(module_id))
+    return [
+        (dock_key, [*targets, *(k for k in echoes if k not in targets)])
+        for dock_key, targets in tables["dock_copies"].items()
+        if _is_material_key(dock_key)
+    ]
+
+
+def sync_rules(module_id: str) -> List[Tuple[str, List[str]]]:
+    return LEGACY_SYNC_RULES.get(module_id) or core_sync_rules(module_id)
+
+
+_SECTION_ROLES = ("supporting", "supported", "connector")
+
+
+def _section_role(row: Dict[str, Any]) -> str:
+    key, tab = row["dockKey"], row["tab"]
+    if key == KEY_SUPTNGSEC:
+        return "supporting"
+    if key == KEY_SUPTDSEC:
+        return "supported"
+    if key == KEY_ANGLE_LIST:
+        return "connector"
+    # Member.Designation of a one-member module: the tab says which kind of member it is.
+    return "supporting" if tab == "Column Section *" else "supported"
+
+
+def core_section_sources(module_id: str) -> Dict[str, List[Dict[str, Any]]]:
+    """Section lookups read from ``refresh_input_dock()``: role -> rows (first row whose master matches wins)."""
+    sources: Dict[str, List[Dict[str, Any]]] = {}
+    for row in design_dictionary.pref_tables(module_id)["section_sources"]:
+        sources.setdefault(_section_role(row), []).append({
+            "key": row["dockKey"],
+            "master": row["masterKey"],
+            "values": row["values"],
+            "tables": (row["table"],),
+        })
+    return sources
+
+
+def section_sources(module_id: str) -> Dict[str, List[Dict[str, Any]]]:
+    return LEGACY_SECTION_SOURCES.get(module_id) or core_section_sources(module_id)
+
+
+# --------------------------------------------------------------------------------------------
+# Catalog lookups
+# --------------------------------------------------------------------------------------------
 
 def lookup_sources(user=None) -> Dict[str, List[Any]]:
     """
@@ -138,10 +288,15 @@ def lookup_sources(user=None) -> Dict[str, List[Any]]:
     osdag_core uses (apps.core.osdag_overrides).
     """
     from apps.core.models import CustomMaterials
-    from apps.sections.models import UserCustomAngle, UserCustomBeam, UserCustomChannel, UserCustomColumn
+    from apps.sections.models import (
+        UserCustomAngle,
+        UserCustomBeam,
+        UserCustomChannel,
+        UserCustomColumn,
+    )
 
     sources = {
-        "material_model": ["Material"],
+        "material_model": [KEY_MATERIAL],
         "beams_model": ["Beams"],
         "columns_model": ["Columns"],
         "angles_model": ["Angles"],
@@ -185,31 +340,6 @@ def _material_row_for_grade(material_models, grade: str) -> List[Dict[str, Any]]
     return [row] if row else []
 
 
-# (session_name) -> (supporting_key, supporting_source, supported_key, supported_source, connector_key, connector_source)
-# source is one of: "columns", "beams", "angles"
-_SECTION_KEY_MAP: Dict[str, Tuple[Optional[str], Optional[str], Optional[str], Optional[str], Optional[str], Optional[str]]] = {
-    KEY_DISP_FINPLATE: ("column_section", "columns", "beam_section", "beams", None, None),
-    KEY_DISP_HEADERPLATE: ("column_section", "columns", "beam_section", "beams", None, None),
-    KEY_DISP_CLEATANGLE: ("column_section", "columns", "beam_section", "beams", "cleat_section", "angles"),
-    KEY_DISP_SEATED_ANGLE: ("column_section", "columns", "beam_section", "beams", "seated_section", "angles"),
-    "Beam to Column End Plate Connection": ("column_section", "columns", "beam_section", "beams", None, None),
-    "Beam Beam End Plate Connection": (None, None, "supported_designation", "beams", None, None),
-    "Column Cover Plate Bolted Connection": ("member_designation", "columns", None, None, None, None),
-    "Beam Cover Plate Bolted Connection": (None, None, "member_designation", "beams", None, None),
-    "Column Cover Plate Welded Connection": ("member_designation", "columns", None, None, None, None),
-    "Beam Cover Plate Welded Connection": (None, None, "member_designation", "beams", None, None),
-    "Column Column End Plate Connection": ("supported_designation", "columns", None, None, None, None),
-    "Base Plate": ("member_designation", "columns", None, None, None, None),
-    "Simply Supported Beam Design": ("section_designation", "beams_columns", None, None, None, None),
-    "On Cantilever Beam Design": ("section_designation", "beams_columns", None, None, None, None),
-    "Purlin Design": (None, None, "section_designation", "beams", None, None),
-    "Compression Member Design": (None, None, "section_designation", "angles", None, None),
-    "Axially Loaded Column": ("section_designation", "columns_beams", None, None, None, None),
-    "Struts Bolted to End Gusset": (None, None, "section_designation", "angles_channels", None, None),
-    "Struts Welded to End Gusset": (None, None, "section_designation", "angles_channels", None, None),
-    "Tension Member Bolted Design": (None, None, "section_designation", "angles_channels", None, None),
-    "Tension Member Welded Design": (None, None, "section_designation", "angles_channels", None, None),
-}
 
 
 def _section_row_for_designation(section_model, designation: str) -> Dict[str, Any]:
@@ -218,205 +348,135 @@ def _section_row_for_designation(section_model, designation: str) -> Dict[str, A
     return first_row(section_model, Designation=designation) or {}
 
 
+def _designation(value: Any) -> str:
+    if isinstance(value, list):
+        return str(value[0]) if value else ""
+    return str(value) if value else ""
+
+
+def _normalize_angle(designation: str) -> str:
+    parts = designation.replace("ISA ", "").replace("X", "x").split("x")
+    return " x ".join(p.strip() for p in parts)
+
+
+def _pick_section_source(rows: List[Dict[str, Any]], inputs: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """
+    The first row with no master key, or whose master key holds one of the row's values. A dock
+    without a value for the master key (a request that omits it) takes the first row.
+    """
+    for row in rows:
+        if row.get("master") is None or str(inputs.get(row["master"])) in (row.get("values") or ()):
+            return row
+    first = rows[0] if rows else None
+    return first if first is not None and not inputs.get(first["master"]) else None
+
+
 def _resolve_section_details(
-    module_session_name: str,
+    module_id: str,
     inputs: Dict[str, Any],
     beams_model=None,
     columns_model=None,
     angles_model=None,
     channels_model=None,
 ) -> Dict[str, Dict[str, Any]]:
-    details: Dict[str, Dict[str, Any]] = {"supporting": {}, "supported": {}, "connector": {}}
-    mapping = _SECTION_KEY_MAP.get(module_session_name)
-    if not mapping:
-        return details
-
-    support_key, support_source, supported_key, supported_source, connector_key, connector_source = mapping
-
-    def get_model(source_str):
-        if source_str == "columns":
-            return columns_model
-        elif source_str == "beams":
-            return beams_model
-        elif source_str == "angles":
-            return angles_model
-        elif source_str == "channels":
-            return channels_model
-        elif source_str == "beams_columns":
-            return [*(beams_model or []), *(columns_model or [])]
-        elif source_str == "columns_beams":
-            return [*(columns_model or []), *(beams_model or [])]
-        elif source_str == "angles_channels":
-            profile = str(inputs.get("section_profile") or "").lower()
-            if "channel" in profile:
-                return channels_model
-            else:
-                return angles_model
-        return None
-
-    if support_key and support_source:
-        support_val = inputs.get(support_key)
-        support_designation = ""
-        if isinstance(support_val, list) and len(support_val) > 0:
-            support_designation = str(support_val[0])
-        elif support_val:
-            support_designation = str(support_val)
-
-        support_model = get_model(support_source)
-        if support_model:
-            details["supporting"] = _section_row_for_designation(support_model, support_designation)
-
-    if supported_key and supported_source:
-        supported_val = inputs.get(supported_key)
-        supported_designation = ""
-        if isinstance(supported_val, list) and len(supported_val) > 0:
-            supported_designation = str(supported_val[0])
-        elif supported_val:
-            supported_designation = str(supported_val)
-
-        supported_model = get_model(supported_source)
-        if supported_model:
-            # Normalize designation if it is an angle
-            is_angle = (supported_source == "angles") or (
-                supported_source == "angles_channels"
-                and "channel" not in str(inputs.get("section_profile") or "").lower()
-            )
-            if is_angle:
-                parts = supported_designation.replace("ISA ", "").replace("X", "x").split("x")
-                norm_desig = " x ".join([p.strip() for p in parts])
-                details["supported"] = _section_row_for_designation(supported_model, norm_desig)
-            else:
-                details["supported"] = _section_row_for_designation(supported_model, supported_designation)
-
-    if connector_key and connector_source:
-        connector_val = inputs.get(connector_key)
-        connector_designation = ""
-        if isinstance(connector_val, list) and len(connector_val) > 0:
-            connector_designation = str(connector_val[0])
-        elif connector_val:
-            connector_designation = str(connector_val)
-            
-        connector_model = get_model(connector_source)
-        if connector_model:
-            is_angle = (connector_source == "angles") or (
-                connector_source == "angles_channels"
-                and "channel" not in str(inputs.get("section_profile") or "").lower()
-            )
-            if is_angle:
-                parts = connector_designation.replace("ISA ", "").replace("X", "x").split("x")
-                norm_desig = " x ".join([p.strip() for p in parts])
-                details["connector"] = _section_row_for_designation(connector_model, norm_desig)
-            else:
-                details["connector"] = _section_row_for_designation(connector_model, connector_designation)
-
+    models = {"Beams": beams_model, "Columns": columns_model, "Angles": angles_model, "Channels": channels_model}
+    details: Dict[str, Dict[str, Any]] = {role: {} for role in _SECTION_ROLES}
+    for role, rows in section_sources(module_id).items():
+        row = _pick_section_source(rows, inputs)
+        if row is None:
+            continue
+        model = [source for table in row["tables"] for source in (models.get(table) or [])]
+        if not model:
+            continue
+        designation = _designation(inputs.get(row["key"]))
+        if row["tables"] == ("Angles",):
+            designation = _normalize_angle(designation)
+        details[role] = _section_row_for_designation(model, designation)
+    for role, row in computed_section_details(module_id, inputs).items():
+        details[role] = row
     return details
 
 
-# (session_name) -> driver field -> list of target pref keys to sync when driver changes / refresh / reset
-# Aligns with osdag_core input_dictionary_without_design_pref "Input Dock" rows where applicable.
-_MATERIAL_SYNC_RULES: Dict[str, Dict[str, List[str]]] = {
-    KEY_DISP_FINPLATE: {"connector_material": ["supporting_material", "supported_material"]},
-    KEY_DISP_HEADERPLATE: {"connector_material": ["supporting_material", "supported_material"]},
-    KEY_DISP_CLEATANGLE: {"connector_material": ["supporting_material", "supported_material"]},
-    KEY_DISP_SEATED_ANGLE: {"connector_material": ["supporting_material", "supported_material"]},
-    "Beam to Column End Plate Connection": {
-        "connector_material": ["supporting_material", "supported_material"],
+# A built-up section has no catalog row: its core computes the properties from the dock dimensions.
+# The plate girder's Girder Properties tab (``tab_girder_sec``) shows the dimensions as Label_6..Label_11
+# and ``tab_value_changed`` turns them into Label_12..Label_23 (``Unsymm_I_Section_properties``). The
+# dock keys behind Label_6..Label_11, in that order, and the catalog column each answer is shown as.
+COMPUTED_SECTIONS: Dict[str, Dict[str, Any]] = {
+    KEY_DISP_PLATE_GIRDER_WELDED: {
+        "role": "supporting",
+        "dimensions": (
+            KEY_OVERALL_DEPTH_PG, KEY_WEB_THICKNESS_PG, KEY_TOP_Bflange_PG, KEY_TOP_FLANGE_THICKNESS_PG,
+            KEY_BOTTOM_Bflange_PG, KEY_BOTTOM_FLANGE_THICKNESS_PG,
+        ),
+        "first_output": "Label_12",
+        "columns": ("Mass", "Area", "Iz", "Iy", "rz", "ry", "Zz", "Zy", "Zpz", "Zpy", "It", "Iw"),
     },
-    "Beam Beam End Plate Connection": {"connector_material": ["supported_material"]},
-    "Column Cover Plate Bolted Connection": {
-        "member_material": ["supported_material", "connector_material"],
-        "material": ["supported_material", "connector_material"],
-    },
-    "Beam Cover Plate Bolted Connection": {
-        "member_material": ["supported_material", "connector_material"],
-        "material": ["supported_material", "connector_material"],
-    },
-    "Column Cover Plate Welded Connection": {
-        "member_material": ["supported_material", "connector_material"],
-        "material": ["supported_material", "connector_material"],
-    },
-    "Beam Cover Plate Welded Connection": {
-        "member_material": ["supported_material", "connector_material"],
-        "material": ["supported_material", "connector_material"],
-    },
-    "Column Column End Plate Connection": {
-        "material": ["supporting_material", "supported_material", "connector_material"],
-        "member_material": ["supported_material", "connector_material"],
-    },
-    "Base Plate": {"material": ["supporting_material", "connector_material"]},
-    "Tension Member Bolted Design": {
-        "member_material": ["supported_material", "connector_material"],
-        "material": ["supported_material", "connector_material"],
-    },
-    "Tension Member Welded Design": {
-        "member_material": ["supported_material", "connector_material"],
-        "material": ["supported_material", "connector_material"],
-    },
-    "Struts Bolted to End Gusset": {
-        "member_material": ["supporting_material", "supported_material", "connector_material"],
-        "material": ["supporting_material", "supported_material", "connector_material"],
-    },
-    "Simply Supported Beam Design": {
-        "member_material": ["supporting_material", "supported_material", "connector_material"],
-        "material": ["supporting_material", "supported_material", "connector_material"],
-    },
-    "On Cantilever Beam Design": {
-        "member_material": ["supporting_material", "supported_material", "connector_material"],
-        "material": ["supporting_material", "supported_material", "connector_material"],
-    },
-    "Purlin Design": {
-        "member_material": ["supporting_material", "supported_material", "connector_material"],
-        "material": ["supporting_material", "supported_material", "connector_material"],
-    },
-    "Compression Member Design": {
-        "member_material": ["supporting_material", "supported_material", "connector_material"],
-        "material": ["supporting_material", "supported_material", "connector_material"],
-    },
-    "Axially Loaded Column": {
-        "member_material": ["supporting_material", "supported_material", "connector_material"],
-        "material": ["supporting_material", "supported_material", "connector_material"],
-    },
-    "Butt Joint Bolted": {},
-    "Lap Joint Bolted": {},
-    "Butt Joint Welded": {},
-    "Lap Joint Welded": {},
 }
 
 
-def _resolve_driver_and_targets(module_session_name: str, inputs: Dict[str, Any]) -> Tuple[Optional[str], List[str], str]:
+def computed_section_details(module_id: str, inputs: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     """
-    Returns (driver_key, target_keys, grade_value).
-    Picks first rule entry whose driver key exists and is non-empty in inputs.
+    {role: row} of the sections the core computes from the dock dimensions (``COMPUTED_SECTIONS``), in
+    the catalog's column names. Nothing when a dimension is missing or not a number, or when the
+    optimisation chooses the dimensions (design type Optimized).
     """
-    rules = _MATERIAL_SYNC_RULES.get(module_session_name)
-    if rules is None:
-        m = inputs.get("material")
-        if m:
-            return "material", ["supporting_material", "supported_material", "connector_material"], str(m)
-        return None, [], ""
+    spec = COMPUTED_SECTIONS.get(module_id)
+    if spec is None or inputs.get(KEY_OVERALL_DEPTH_PG_TYPE) == "Optimized":
+        return {}
+    values = []
+    for key in spec["dimensions"]:
+        value = inputs.get(key)
+        value = value[0] if isinstance(value, list) and value else value
+        try:
+            values.append(float(value))
+        except (TypeError, ValueError):
+            return {}
+    if min(values) <= 0:
+        return {}
+    instance = design_dictionary.core_instance(module_id)
+    compute = next(
+        (row for row in instance.tab_value_changed() if spec["first_output"] in row[2]), None
+    )
+    if compute is None:
+        return {}
+    outputs, function = compute[2], compute[4]
+    answer = function([str(v) for v in values] + [""])
+    start = outputs.index(spec["first_output"])
+    labels = outputs[start:start + len(spec["columns"])]
+    row = {column: answer.get(label, "") for column, label in zip(spec["columns"], labels)}
+    return {spec["role"]: row} if any(row.values()) else {}
+
+
+# --------------------------------------------------------------------------------------------
+# Material sync and defaults
+# --------------------------------------------------------------------------------------------
+
+def _resolve_driver_and_targets(module_id: str, inputs: Dict[str, Any]) -> Tuple[Optional[str], List[str], str]:
+    """
+    (driver key, target keys, grade): the first rule whose driver has a value. When none has but
+    the dock Material does, Material drives with its own rule's targets, else the first rule's
+    targets plus the connector material. A module without rules (butt and lap joints) has no driver.
+    """
+    rules = sync_rules(module_id)
     if not rules:
         return None, [], ""
-
-    for driver, targets in rules.items():
-        val = inputs.get(driver)
-        if val:
-            return driver, list(targets), str(val)
-    m = inputs.get("material")
-    if m:
-        if "material" in rules:
-            return "material", list(rules["material"]), str(m)
-        else:
-            first_targets = list(rules.values())[0] if rules else ["supporting_material", "supported_material", "connector_material"]
-            extended_targets = list(first_targets)
-            if "connector_material" not in extended_targets:
-                extended_targets.append("connector_material")
-            return "material", extended_targets, str(m)
+    for driver, targets in rules:
+        value = inputs.get(driver)
+        if value:
+            return driver, list(targets), str(value)
+    value = inputs.get(KEY_MATERIAL)
+    if value:
+        by_driver = dict(rules)
+        if KEY_MATERIAL in by_driver:
+            return KEY_MATERIAL, list(by_driver[KEY_MATERIAL]), str(value)
+        first = list(rules[0][1])
+        return KEY_MATERIAL, first if KEY_CONNECTOR_MATERIAL in first else [*first, KEY_CONNECTOR_MATERIAL], str(value)
     return None, [], ""
 
 
-def _apply_material_sync(out: Dict[str, Any], module_session_name: str) -> Tuple[Dict[str, List[str]], str]:
+def _apply_material_sync(out: Dict[str, Any], module_id: str) -> Tuple[Dict[str, List[str]], str]:
     """Mutates out; returns (copied_from_dock, grade) for metadata."""
-    driver_key, targets, grade = _resolve_driver_and_targets(module_session_name, out)
+    driver_key, targets, grade = _resolve_driver_and_targets(module_id, out)
     copied: Dict[str, List[str]] = {}
     if driver_key and targets and grade:
         for t in targets:
@@ -425,8 +485,31 @@ def _apply_material_sync(out: Dict[str, Any], module_session_name: str) -> Tuple
     return copied, grade
 
 
+def _core_defaults(module_id: str, inputs: Dict[str, Any], grade: str) -> Dict[str, Any]:
+    """What ``get_values_for_design_pref`` answers for the keys the sync defaults."""
+    if module_id not in CORE_CLASSES:
+        return {}
+    material = grade or inputs.get(KEY_CONNECTOR_MATERIAL) or inputs.get(KEY_MATERIAL) or inputs.get(KEY_SEC_MATERIAL)
+    if not material or material == "Select Material":
+        material = _FALLBACK_GRADE
+    dock = {
+        **inputs,
+        KEY_MATERIAL: material,
+        KEY_ST_KEY_MATERIAL: material,
+        KEY_DIA_ANCHOR_OCF: [20],
+        KEY_DIA_ANCHOR_ICF: [20],
+    }
+    instance = design_dictionary.core_instance(module_id)
+    defaults = {}
+    for key in SYNC_DEFAULT_KEYS:
+        value = design_dictionary.computed_value(module_id, key, dock, instance)
+        if value is not None:
+            defaults[key] = value.strip() if isinstance(value, str) else value
+    return defaults
+
+
 def merge_design_pref_sync(
-    module_session_name: str,
+    module_id: str,
     inputs: Dict[str, Any],
     operation: str,
     design_pref_draft: Optional[Dict[str, Any]] = None,
@@ -437,8 +520,11 @@ def merge_design_pref_sync(
     channels_model=None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any], Dict[str, List[Dict[str, Any]]], Dict[str, Dict[str, Any]]]:
     """
-    Returns (resolved_inputs, metadata, material_details_by_role, section_details_by_role).
+    ``inputs`` and ``design_pref_draft`` are core-keyed. Returns
+    (resolved_inputs, metadata, material_details_by_role, section_details_by_role).
     """
+    if module_id not in CORE_CLASSES:
+        raise KeyError(f"unknown module id {module_id!r}")
     if operation not in VALID_OPERATIONS:
         operation = "open"
 
@@ -447,17 +533,17 @@ def merge_design_pref_sync(
     defaulted_keys: List[str] = []
     overridden_keys: List[str] = []
     grade = ""
-    _driver_key, linked_targets, _driver_grade = _resolve_driver_and_targets(module_session_name, out)
+    _driver_key, linked_targets, _driver_grade = _resolve_driver_and_targets(module_id, out)
 
     if operation == "save":
         # Draft carries explicit user choices; merge them and preserve.
         if design_pref_draft:
             out.update(design_pref_draft)
-        _, _, grade = _resolve_driver_and_targets(module_session_name, out)
+        _, _, grade = _resolve_driver_and_targets(module_id, out)
     elif operation == "open":
-        # Preserve saved pref overrides — do NOT force-sync targets from driver.
-        # Only resolve driver so material_details are populated correctly.
-        _driver_key, linked_targets, grade = _resolve_driver_and_targets(module_session_name, out)
+        # Preserve saved pref overrides: do NOT force-sync targets from the driver.
+        # Only resolve the driver so material_details are populated correctly.
+        _driver_key, linked_targets, grade = _resolve_driver_and_targets(module_id, out)
         if grade and linked_targets:
             copied_targets = []
             for t in linked_targets:
@@ -468,36 +554,33 @@ def merge_design_pref_sync(
                 copied[_driver_key] = copied_targets
         if design_pref_draft:
             out.update(design_pref_draft)
-        
+
         # Populate defaults for missing keys
-        core_defaults = _get_core_defaults(module_session_name, out, grade)
-        for k, v in core_defaults.items():
+        for k, v in _core_defaults(module_id, out, grade).items():
             if k not in out:
                 out[k] = v
                 if k not in defaulted_keys:
                     defaulted_keys.append(k)
     elif operation == "reset":
         # reset: dock driver wins, targets are updated, and design prefs are reset to defaults
-        copied, grade = _apply_material_sync(out, module_session_name)
-        core_defaults = _get_core_defaults(module_session_name, out, grade)
-        for k, v in core_defaults.items():
+        copied, grade = _apply_material_sync(out, module_id)
+        for k, v in _core_defaults(module_id, out, grade).items():
             out[k] = v
             if k not in defaulted_keys:
                 defaulted_keys.append(k)
     else:
         # refresh: dock driver wins and propagates to all targets.
-        copied, grade = _apply_material_sync(out, module_session_name)
+        copied, grade = _apply_material_sync(out, module_id)
 
     material_details = {"connector": [], "supported": [], "supporting": []}
-    conn_grade = str(out.get("connector_material") or grade or "")
-    supd_grade = str(out.get("supported_material") or grade or "")
-    supg_grade = str(out.get("supporting_material") or grade or "")
     if material_model is not None:
-        material_details["connector"] = _material_row_for_grade(material_model, conn_grade)
-        material_details["supported"] = _material_row_for_grade(material_model, supd_grade)
-        material_details["supporting"] = _material_row_for_grade(material_model, supg_grade)
+        member_role = MEMBER_MATERIAL_TAB.get(module_id)
+        for role, key in MATERIAL_ROLE_KEYS.items():
+            # The section tab that holds Member.Material shows that material's properties.
+            shown = (out.get(KEY_SEC_MATERIAL) if role == member_role else None) or out.get(key) or grade
+            material_details[role] = _material_row_for_grade(material_model, str(shown or ""))
     section_details = _resolve_section_details(
-        module_session_name=module_session_name,
+        module_id=module_id,
         inputs=out,
         beams_model=beams_model,
         columns_model=columns_model,
@@ -512,13 +595,35 @@ def merge_design_pref_sync(
         "defaulted_keys": defaulted_keys,
         "overridden_keys": overridden_keys,
         "operation": operation,
-        "module_session_name": module_session_name,
+        "module_id": module_id,
     }
     return out, metadata, material_details, section_details
 
 
+def unchanged(module_id: str, inputs: Optional[Dict[str, Any]], operation: str):
+    """
+    The answer for a module the core has no tables for (Purlin, still under development): its
+    inputs as sent, nothing linked or defaulted. Same shape as ``merge_design_pref_sync``.
+    """
+    metadata = {
+        "copied_from_input_dock_keys": {},
+        "linked_input_dock_keys": [],
+        "linked_pref_keys": [],
+        "defaulted_keys": [],
+        "overridden_keys": [],
+        "operation": operation if operation in VALID_OPERATIONS else "open",
+        "module_id": module_id,
+    }
+    return (
+        deepcopy(inputs) if inputs else {},
+        metadata,
+        {"connector": [], "supported": [], "supporting": []},
+        {role: {} for role in _SECTION_ROLES},
+    )
+
+
 def build_design_pref_defaults(
-    module_session_name: str,
+    module_id: str,
     inputs: Dict[str, Any],
     material_model=None,
     beams_model=None,
@@ -527,11 +632,11 @@ def build_design_pref_defaults(
     channels_model=None,
 ) -> Tuple[Dict[str, Any], Dict[str, Any], Dict[str, List[Dict[str, Any]]], Dict[str, Dict[str, Any]]]:
     """
-    Returns defaults for Additional Inputs using current dock driver values.
-    Shape mirrors sync merge response to keep frontend handling consistent.
+    Defaults for Additional Inputs using the current dock driver values.
+    Shape mirrors the sync merge response to keep frontend handling consistent.
     """
     return merge_design_pref_sync(
-        module_session_name=module_session_name,
+        module_id=module_id,
         inputs=inputs,
         operation="reset",
         design_pref_draft=None,
@@ -543,5 +648,5 @@ def build_design_pref_defaults(
     )
 
 
-def list_registered_session_names() -> List[str]:
-    return sorted(_MATERIAL_SYNC_RULES.keys())
+def list_registered_module_ids() -> List[str]:
+    return sorted(CORE_CLASSES)

@@ -1,7 +1,36 @@
 import { UI_STRINGS } from '../../../../constants/UIStrings';
 
 import { validateRequiredFields } from '../../../shared/utils/validation';
-import { KEY_DISP_SEATED_ANGLE, CONN_CFBW, CONN_CWBW } from "../../../../constants/generated/coreKeys";
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from '../../../shared/config/prefCoreKeys';
+import {
+  CONN_CFBW,
+  CONN_CWBW,
+  KEY_ANGLE_LIST,
+  KEY_AXIAL,
+  KEY_CONN,
+  KEY_CONNECTOR_MATERIAL,
+  KEY_D,
+  KEY_DISP_SEATED_ANGLE,
+  KEY_DP_BOLT_HOLE_TYPE,
+  KEY_DP_BOLT_SLIP_FACTOR,
+  KEY_DP_BOLT_TYPE,
+  KEY_DP_DESIGN_METHOD,
+  KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
+  KEY_DP_DETAILING_EDGE_TYPE,
+  KEY_DP_DETAILING_GAP,
+  KEY_DP_WELD_FAB,
+  KEY_DP_WELD_MATERIAL_G_O,
+  KEY_GRD,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_SHEAR,
+  KEY_SUPTDSEC,
+  KEY_SUPTDSEC_MATERIAL,
+  KEY_SUPTNGSEC,
+  KEY_SUPTNGSEC_MATERIAL,
+  KEY_TOPANGLE,
+  KEY_TYP,
+} from "../../../../constants/generated/coreKeys";
 export const seatedAngleConfig = {
   sessionName: KEY_DISP_SEATED_ANGLE,
   designType: KEY_DISP_SEATED_ANGLE,
@@ -17,7 +46,7 @@ export const seatedAngleConfig = {
     bolt_diameter: [],
     bolt_grade: [],
     bolt_type: "Bearing_Bolt",
-    connector_material: "E 250 (Fe 410 W)A",
+    material: "E 250 (Fe 410 W)A",
     load_shear: "70",
     load_axial: "0",
     module: KEY_DISP_SEATED_ANGLE,
@@ -25,20 +54,36 @@ export const seatedAngleConfig = {
     column_section: "HB 150",
     primary_beam: "JB 200",
     secondary_beam: "JB 150",
-    supported_material: "E 165 (Fe 290)",
-    supporting_material: "E 165 (Fe 290)",
-    // Hardcoded defaults for undefined fields:
-    bolt_hole_type: "Standard",
-    bolt_slip_factor: "0.3",
-    bolt_tension_type: "Pre-tensioned",
-    weld_fab: "Shop Weld",
-    weld_material_grade: "410",
-    detailing_edge_type: "Rolled, machine-flame cut, sawn and planed",
-    detailing_gap: "10",
-    detailing_corr_status: "No",
-    design_method: "Limit State Design",
     angle_list: [],
     topangle_list: [],
+  },
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    connectivity: KEY_CONN,
+    module: KEY_MODULE,
+    bolt_diameter: KEY_D,
+    bolt_grade: KEY_GRD,
+    bolt_type: KEY_TYP,
+    load_shear: KEY_SHEAR,
+    load_axial: KEY_AXIAL,
+    // Each field really feeds its own key (angle_list -> Angle_List, topangle_list -> Top_Angle),
+    // but both fields share one option list (angleList), so with "All" selected the test sees
+    // that list reach both keys from either field. Both are declared on both to match.
+    angle_list: KEY_ANGLE_LIST,
+    topangle_list: KEY_TOPANGLE,
+    // One section field per connectivity: the beam-to-column pair and the beam-to-beam pair
+    // (the Beam-Beam fields are commented out of the form but the builder still reads them).
+    beam_section: KEY_SUPTDSEC,
+    secondary_beam: KEY_SUPTDSEC,
+    column_section: KEY_SUPTNGSEC,
+    primary_beam: KEY_SUPTNGSEC,
+    // The dock material is Material; connector_material is the Connector tab of Additional Inputs.
+    material: KEY_MATERIAL,
+    connector_material: KEY_CONNECTOR_MATERIAL,
   },
 
   modalConfig: [
@@ -88,57 +133,57 @@ export const seatedAngleConfig = {
 
     if (connectivity === CONN_CFBW || connectivity === CONN_CWBW) {
       return {
-        "Bolt.Bolt_Hole_Type": inputs.bolt_hole_type,
-        "Bolt.Diameter": allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
-        "Bolt.Grade": allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
-        "Bolt.Slip_Factor": inputs.bolt_slip_factor,
-        "Bolt.TensionType": inputs.bolt_tension_type,
-        "Bolt.Type": inputs.bolt_type.replaceAll("_", " "),
-        "Connectivity": connectivity,
-        "Connector.Material": inputs.connector_material,
-        "Design.Design_Method": inputs.design_method,
-        "Detailing.Corrosive_Influences": inputs.detailing_corr_status,
-        "Detailing.Edge_type": inputs.detailing_edge_type,
-        "Detailing.Gap": inputs.detailing_gap,
-        "Load.Axial": inputs.load_axial || "",
-        "Load.Shear": inputs.load_shear || "",
-        "Material": inputs.connector_material,
-        "Member.Supported_Section.Designation": inputs.beam_section,
-        "Member.Supported_Section.Material": inputs.supported_material,
-        "Member.Supporting_Section.Designation": inputs.column_section,
-        "Member.Supporting_Section.Material": inputs.supporting_material,
-        "Module": KEY_DISP_SEATED_ANGLE,
-        "Weld.Fab": inputs.weld_fab,
-        "Weld.Material_Grade_OverWrite": inputs.weld_material_grade,
-        "Connector.Angle_List": allSelected.angle_list ? lists.angleList : inputs.angle_list,
-        "Connector.Top_Angle": allSelected.topangle_list ? lists.angleList : inputs.topangle_list,
+        [KEY_DP_BOLT_HOLE_TYPE]: inputs.bolt_hole_type,
+        [KEY_D]: allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
+        [KEY_GRD]: allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
+        [KEY_DP_BOLT_SLIP_FACTOR]: inputs.bolt_slip_factor,
+        [KEY_DP_BOLT_TYPE]: inputs.bolt_tension_type,
+        [KEY_TYP]: inputs.bolt_type.replaceAll("_", " "),
+        [KEY_CONN]: connectivity,
+        [KEY_CONNECTOR_MATERIAL]: inputs.connector_material,
+        [KEY_DP_DESIGN_METHOD]: inputs.design_method,
+        [KEY_DP_DETAILING_CORROSIVE_INFLUENCES]: inputs.detailing_corr_status,
+        [KEY_DP_DETAILING_EDGE_TYPE]: inputs.detailing_edge_type,
+        [KEY_DP_DETAILING_GAP]: inputs.detailing_gap,
+        [KEY_AXIAL]: inputs.load_axial || "",
+        [KEY_SHEAR]: inputs.load_shear || "",
+        [KEY_MATERIAL]: inputs.material,
+        [KEY_SUPTDSEC]: inputs.beam_section,
+        [KEY_SUPTDSEC_MATERIAL]: inputs.supported_material,
+        [KEY_SUPTNGSEC]: inputs.column_section,
+        [KEY_SUPTNGSEC_MATERIAL]: inputs.supporting_material,
+        [KEY_MODULE]: KEY_DISP_SEATED_ANGLE,
+        [KEY_DP_WELD_FAB]: inputs.weld_fab,
+        [KEY_DP_WELD_MATERIAL_G_O]: inputs.weld_material_grade,
+        [KEY_ANGLE_LIST]: allSelected.angle_list ? lists.angleList : inputs.angle_list,
+        [KEY_TOPANGLE]: allSelected.topangle_list ? lists.angleList : inputs.topangle_list,
       };
     } else {
       return {
-        "Bolt.Bolt_Hole_Type": inputs.bolt_hole_type,
-        "Bolt.Diameter": allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
-        "Bolt.Grade": allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
-        "Bolt.Slip_Factor": inputs.bolt_slip_factor,
-        "Bolt.TensionType": inputs.bolt_tension_type,
-        "Bolt.Type": inputs.bolt_type.replaceAll("_", " "),
-        "Connectivity": connectivity,
-        "Connector.Material": inputs.connector_material,
-        "Design.Design_Method": inputs.design_method,
-        "Detailing.Corrosive_Influences": inputs.detailing_corr_status,
-        "Detailing.Edge_type": inputs.detailing_edge_type,
-        "Detailing.Gap": inputs.detailing_gap,
-        "Load.Axial": inputs.load_axial || "",
-        "Load.Shear": inputs.load_shear || "",
-        "Material": inputs.connector_material,
-        "Member.Supported_Section.Designation": inputs.secondary_beam,
-        "Member.Supported_Section.Material": inputs.supported_material,
-        "Member.Supporting_Section.Designation": inputs.primary_beam,
-        "Member.Supporting_Section.Material": inputs.supporting_material,
-        "Module": KEY_DISP_SEATED_ANGLE,
-        "Weld.Fab": inputs.weld_fab,
-        "Weld.Material_Grade_OverWrite": inputs.weld_material_grade,
-        "Connector.Angle_List": allSelected.angle_list ? lists.angleList : inputs.angle_list,
-        "Connector.Top_Angle": allSelected.topangle_list ? lists.angleList : inputs.topangle_list,
+        [KEY_DP_BOLT_HOLE_TYPE]: inputs.bolt_hole_type,
+        [KEY_D]: allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
+        [KEY_GRD]: allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
+        [KEY_DP_BOLT_SLIP_FACTOR]: inputs.bolt_slip_factor,
+        [KEY_DP_BOLT_TYPE]: inputs.bolt_tension_type,
+        [KEY_TYP]: inputs.bolt_type.replaceAll("_", " "),
+        [KEY_CONN]: connectivity,
+        [KEY_CONNECTOR_MATERIAL]: inputs.connector_material,
+        [KEY_DP_DESIGN_METHOD]: inputs.design_method,
+        [KEY_DP_DETAILING_CORROSIVE_INFLUENCES]: inputs.detailing_corr_status,
+        [KEY_DP_DETAILING_EDGE_TYPE]: inputs.detailing_edge_type,
+        [KEY_DP_DETAILING_GAP]: inputs.detailing_gap,
+        [KEY_AXIAL]: inputs.load_axial || "",
+        [KEY_SHEAR]: inputs.load_shear || "",
+        [KEY_MATERIAL]: inputs.material,
+        [KEY_SUPTDSEC]: inputs.secondary_beam,
+        [KEY_SUPTDSEC_MATERIAL]: inputs.supported_material,
+        [KEY_SUPTNGSEC]: inputs.primary_beam,
+        [KEY_SUPTNGSEC_MATERIAL]: inputs.supporting_material,
+        [KEY_MODULE]: KEY_DISP_SEATED_ANGLE,
+        [KEY_DP_WELD_FAB]: inputs.weld_fab,
+        [KEY_DP_WELD_MATERIAL_G_O]: inputs.weld_material_grade,
+        [KEY_ANGLE_LIST]: allSelected.angle_list ? lists.angleList : inputs.angle_list,
+        [KEY_TOPANGLE]: allSelected.topangle_list ? lists.angleList : inputs.topangle_list,
       };
     }
   },
@@ -193,17 +238,10 @@ export const seatedAngleConfig = {
         //   }
         // },
         {
-          key: "connector_material",
+          key: "material",
           label: UI_STRINGS.MATERIAL,
           type: "select",
           options: "materialList",
-          onChange: (value, inputs, setInputs, materialList) => {
-            const material = materialList.find(item => item.id === value);
-            setInputs({
-              ...inputs,
-              connector_material: material.Grade,
-            });
-          }
         }
       ]
     },
@@ -259,8 +297,8 @@ export const seatedAngleConfig = {
           key: "topangle_list",
           label: UI_STRINGS.TOPANGLE,
           type: "customizable",
-          selectionKey: "angleListSelect",
-          modalKey: "angleList",
+          selectionKey: "topAngleSelect",
+          modalKey: "topAngle",
           dataSource: "angleList"
         }
       ]

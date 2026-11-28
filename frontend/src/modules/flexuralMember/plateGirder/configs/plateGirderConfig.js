@@ -2,146 +2,69 @@
 import ISECTION from "../../../../assets/ISection.png";
 
 import { validateRequiredFields } from '../../../shared/utils/validation';
-import { KEY_DISP_PLATE_GIRDER_WELDED } from "../../../../constants/generated/coreKeys";
-// Plate Girder uses backend key strings directly (matching backend Common.py)
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from "../../../shared/config/prefCoreKeys";
+import {
+  KEY_ALLOW_CLASS,
+  KEY_BENDING_MOMENT_SHAPE,
+  KEY_BOTTOM_Bflange_PG,
+  KEY_BOTTOM_FLANGE_THICKNESS_PG,
+  KEY_DESIGN_LOAD,
+  KEY_DESIGN_TYPE_FLEXURE,
+  KEY_DISP_IS_IT_SYMMETRIC,
+  KEY_DISP_PLATE_GIRDER_WELDED,
+  KEY_DP_DESIGN_METHOD,
+  KEY_EFFECTIVE_AREA_PARA,
+  KEY_IntermediateStiffener,
+  KEY_IntermediateStiffener_spacing,
+  KEY_IntermediateStiffener_thickness,
+  KEY_LENGTH,
+  KEY_LENGTH_OVERWRITE,
+  KEY_LOAD,
+  KEY_LongitudnalStiffener,
+  KEY_LongitudnalStiffener_thickness,
+  KEY_MATERIAL,
+  KEY_MAX_DEFL,
+  KEY_MEMBER_OPTIONS,
+  KEY_MODULE,
+  KEY_MOMENT,
+  KEY_OVERALL_DEPTH_PG,
+  KEY_OVERALL_DEPTH_PG_TYPE,
+  KEY_SEC_MATERIAL,
+  KEY_SHEAR,
+  KEY_STR_TYPE,
+  KEY_SUPPORTING_OPTIONS,
+  KEY_SUPPORT_WIDTH,
+  KEY_ShearBucklingOption,
+  KEY_TOP_Bflange_PG,
+  KEY_TOP_FLANGE_THICKNESS_PG,
+  KEY_TORSIONAL_RES,
+  KEY_WARPING_RES,
+  KEY_WEB_PHILOSOPHY,
+  KEY_WEB_THICKNESS_PG,
+} from "../../../../constants/generated/coreKeys";
+import {
+  WEB_BOTTOMFLANGE_WIDTH_INC,
+  WEB_BOTTOMFLANGE_WIDTH_LB,
+  WEB_BOTTOMFLANGE_WIDTH_UB,
+  WEB_DESIGN_INTERMEDIATESTIFFENER_THICKNESS_VALUES,
+  WEB_DESIGN_LONGITUDNALSTIFFENER_THICKNESS_VALUES,
+  WEB_TOPFLANGE_WIDTH_INC,
+  WEB_TOPFLANGE_WIDTH_LB,
+  WEB_TOPFLANGE_WIDTH_UB,
+  WEB_TOTAL_DEPTH_INC,
+  WEB_TOTAL_DEPTH_LB,
+  WEB_TOTAL_DEPTH_UB,
+} from "../../../../constants/generated/webKeys";
+import { prefText } from "../../../shared/utils/prefValue";
+import { calculateMaxDeflection, memberOptionsFor, supportingOptionsFor } from "./plateGirderPrefOptions";
 
-/**
- * Helper function to calculate max_deflection based on structure_type, design_load, member_options, supporting_options
- * 
- * ARCHITECTURAL NOTE: This logic is duplicated from backend (plate_girder.py:max_defl_change())
- * 
- * Why duplicate instead of calling backend API?
- * - Performance: Dropdown changes need instant UI updates (0ms latency vs 50-200ms API call)
- * - UX: Users expect immediate feedback when changing structure_type/member_options
- * - Offline capability: Works without network connection
- * 
- * Backend source: osdag_core/design_type/plate_girder/core/plate_girder.py:249-308
- * 
- * IMPORTANT: If backend logic changes, this function must be updated to match.
- * Consider adding automated tests to ensure frontend/backend logic stays in sync.
- */
-/**
- * Member Options narrow by Structure Type, matching backend
- * plate_girder.py:member_options_change() / VALUES_MEMBER_OPTIONS.
- */
-const getMemberOptionsList = (structureType) => {
-  if (structureType === 'Industrial Structure') {
-    return ['Purlin and Girts', 'Simple span', 'Cantilever span', 'Rafter Supporting', 'Gantry']
-      .map((v) => ({ value: v, label: v }));
-  }
-  if (structureType === 'Other Building') {
-    return ['Floor and roof', 'Cantilever'].map((v) => ({ value: v, label: v }));
-  }
-  // Highway Bridge / Railway Bridge (default)
-  return ['Simple Span', 'Cantilever Span'].map((v) => ({ value: v, label: v }));
-};
+const asOptions = (values) => values.map((value) => ({ value, label: value }));
 
-/**
- * Supporting Options narrow by Structure Type + Member Options, matching
- * backend plate_girder.py:supp_options_change() (IS 800:2007 Table 6).
- */
-const getSupportingOptionsList = (structureType, memberOption) => {
-  if (structureType === 'Highway Bridge' || structureType === 'Railway Bridge') {
-    return [{ value: 'Not Applicable', label: 'Not Applicable' }];
-  }
-  const memberLower = String(memberOption || '').toLowerCase();
-  if (['purlin and girts', 'simple span', 'cantilever span'].includes(memberLower)) {
-    return ['Elastic cladding', 'Brittle cladding'].map((v) => ({ value: v, label: v }));
-  }
-  if (memberLower === 'rafter supporting') {
-    return ['Profiled Metal sheeting', 'Plastered sheeting'].map((v) => ({ value: v, label: v }));
-  }
-  if (memberLower === 'gantry') {
-    return [{ value: 'Crane', label: 'Crane' }];
-  }
-  if (['floor and roof', 'cantilever'].includes(memberLower)) {
-    return ['Elements not susceptible to cracking', 'Element susceptible to cracking'].map((v) => ({ value: v, label: v }));
-  }
-  return [{ value: 'Not Applicable', label: 'Not Applicable' }];
-};
+/** Member Options narrow by Structure Type (the core's member_options_change). */
+const getMemberOptionsList = (structureType) => asOptions(memberOptionsFor(structureType));
 
-const calculateMaxDeflection = (structureType, designLoad, memberOption, supportingOption) => {
-  const VALUES_MAX_DEFL = ['Span/600', 'Span/800', 'Span/400', 'Span/300', 'Span/360', 'Span/150', 'Span/180', 'Span/240', 'Span/120', 'Span/500', 'Span/750', 'Span/1000'];
-  
-  if (structureType === 'Highway Bridge' || structureType === 'Railway Bridge') {
-    if (memberOption === 'Simple Span') {
-      if (designLoad === 'Live load') {
-        return VALUES_MAX_DEFL[0]; // Span/600
-      } else if (designLoad === 'Dead load') {
-        return VALUES_MAX_DEFL[1]; // Span/800
-      } else {
-        return 'NA';
-      }
-    } else {
-      if (designLoad === 'Live load') {
-        return VALUES_MAX_DEFL[2]; // Span/400
-      } else if (designLoad === 'Dead load') {
-        return VALUES_MAX_DEFL[1]; // Span/800
-      } else {
-        return 'NA';
-      }
-    }
-  } else if (structureType === 'Other Building') {
-    if (designLoad === 'Live load') {
-      if (memberOption === 'Floor and roof') {
-        if (supportingOption === 'Elements not susceptible to cracking') {
-          return VALUES_MAX_DEFL[3]; // Span/300
-        } else {
-          return VALUES_MAX_DEFL[4]; // Span/360
-        }
-      } else {
-        if (supportingOption === 'Elements not susceptible to cracking') {
-          return VALUES_MAX_DEFL[5]; // Span/150
-        } else {
-          return VALUES_MAX_DEFL[6]; // Span/180
-        }
-      }
-    } else {
-      return 'NA';
-    }
-  } else {
-    // Industrial Structure
-    if (memberOption === 'Purlin and Girts' && designLoad === 'Live load') {
-      if (supportingOption === 'Elastic cladding') {
-        return VALUES_MAX_DEFL[5]; // Span/150
-      } else {
-        return VALUES_MAX_DEFL[6]; // Span/180
-      }
-    } else if (memberOption === 'Simple span' && designLoad === 'Live load') {
-      if (supportingOption === 'Elastic cladding') {
-        return VALUES_MAX_DEFL[7]; // Span/240
-      } else {
-        return VALUES_MAX_DEFL[3]; // Span/300
-      }
-    } else if (memberOption === 'Cantilever span' && designLoad === 'Live load') {
-      if (supportingOption === 'Elastic cladding') {
-        return VALUES_MAX_DEFL[8]; // Span/120
-      } else {
-        return VALUES_MAX_DEFL[5]; // Span/150
-      }
-    } else if (memberOption === 'Rafter Supporting' && designLoad === 'Live load') {
-      if (supportingOption === 'Profiled Metal sheeting') {
-        return VALUES_MAX_DEFL[6]; // Span/180
-      } else {
-        return VALUES_MAX_DEFL[7]; // Span/240
-      }
-    } else if (memberOption === 'Gantry') {
-      // Note: Backend has a logic bug (checks 'Live load' then crane loads on same arg[1])
-      // Corrected logic: if Gantry, check designLoad for crane types directly
-      if (designLoad === 'Crane Load(Manual operation)') {
-        return VALUES_MAX_DEFL[9]; // Span/500
-      } else if (designLoad === 'Crane load(Electric operation up to 50t)') {
-        return VALUES_MAX_DEFL[10]; // Span/750
-      } else if (designLoad === 'Crane load(Electric operation over 50t)') {
-        return VALUES_MAX_DEFL[11]; // Span/1000
-      } else {
-        return 'NA';
-      }
-    } else {
-      return 'NA';
-    }
-  }
-};
+/** Supporting Options narrow by Structure Type + Member Options (the core's supp_options_change, IS 800:2007 Table 6). */
+const getSupportingOptionsList = (structureType, memberOption) => asOptions(supportingOptionsFor(structureType, memberOption));
 
 export const plateGirderConfig = {
   sessionName: "Plate Girder Design",
@@ -161,8 +84,8 @@ export const plateGirderConfig = {
     bottom_flange_thickness: ["40"], // List
     // Length in mm, matching desktop KEY_DISP_LENGTH = 'Length (mm) *'
     member_length: "20000", // in mm, sent to backend as-is (no conversion)
-    bending_moment: "4275",
-    shear_force: "877.5",
+    bending_moment: "2000",
+    shear_force: "400",
     bending_moment_shape: "Uniform Loading with pinned-pinned support",
     support_type: "Major Laterally Supported",
     support_width: "300",
@@ -170,10 +93,6 @@ export const plateGirderConfig = {
     torsional_restraint: "Fully Restrained",
     warping_restraint: "Both flanges fully restrained",
     // Design Preferences defaults
-    design_method: "Limit State Design",
-    allowable_class: "Plastic",
-    effective_area_parameter: "1.0",
-    length_overwrite: "NA",
     loading_condition: "Normal",
     // Stiffeners
     intermediate_stiffener: "No",
@@ -202,6 +121,70 @@ export const plateGirderConfig = {
     bottom_flange_width_lb: "100",
     bottom_flange_width_ub: "1000",
     bottom_flange_width_inc: "10",
+  },
+
+  // Core keys the builder computes from several fields; a file's value is never read back into them.
+  computedCoreKeys: [KEY_MAX_DEFL],
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    module: KEY_MODULE,
+    material: KEY_MATERIAL,
+    // The Girder Properties tab of Additional Inputs (the dock Material until it is saved). The design reads
+    // the dock Material; the request builder does not send this one.
+    girder_material: KEY_SEC_MATERIAL,
+    design_type: KEY_OVERALL_DEPTH_PG_TYPE,
+    // Customized sends the typed value; Optimized sends "1" and the lb/ub/inc bounds below.
+    total_depth: KEY_OVERALL_DEPTH_PG,
+    top_flange_width: KEY_TOP_Bflange_PG,
+    bottom_flange_width: KEY_BOTTOM_Bflange_PG,
+    web_thickness: KEY_WEB_THICKNESS_PG,
+    top_flange_thickness: KEY_TOP_FLANGE_THICKNESS_PG,
+    bottom_flange_thickness: KEY_BOTTOM_FLANGE_THICKNESS_PG,
+    // Reshaped by parseFloat before sending, so the tracer cannot see it.
+    member_length: KEY_LENGTH,
+    bending_moment: KEY_MOMENT,
+    shear_force: KEY_SHEAR,
+    bending_moment_shape: KEY_BENDING_MOMENT_SHAPE,
+    support_type: KEY_DESIGN_TYPE_FLEXURE,
+    support_width: KEY_SUPPORT_WIDTH,
+    web_philosophy: KEY_WEB_PHILOSOPHY,
+    torsional_restraint: KEY_TORSIONAL_RES,
+    warping_restraint: KEY_WARPING_RES,
+    allowable_class: KEY_ALLOW_CLASS,
+    effective_area_parameter: KEY_EFFECTIVE_AREA_PARA,
+    length_overwrite: KEY_LENGTH_OVERWRITE,
+    loading_condition: KEY_LOAD,
+    shear_buckling_option: KEY_ShearBucklingOption,
+    // The builder sends this under the bare "Symmetry" name, which is KEY_DISP_IS_IT_SYMMETRIC.
+    symmetry: KEY_DISP_IS_IT_SYMMETRIC,
+    intermediate_stiffener: KEY_IntermediateStiffener,
+    intermediate_stiffener_spacing: KEY_IntermediateStiffener_spacing,
+    intermediate_stiffener_thickness: KEY_IntermediateStiffener_thickness,
+    intermediate_stiffener_thickness_val: WEB_DESIGN_INTERMEDIATESTIFFENER_THICKNESS_VALUES,
+    longitudinal_stiffener: KEY_LongitudnalStiffener,
+    longitudinal_stiffener_thickness: KEY_LongitudnalStiffener_thickness,
+    longitudinal_stiffener_thickness_val: WEB_DESIGN_LONGITUDNALSTIFFENER_THICKNESS_VALUES,
+    // Deflection criteria: the first four also feed the computed Deflection.Max (calculateMaxDeflection).
+    structure_type: [KEY_STR_TYPE, KEY_MAX_DEFL],
+    design_load: [KEY_DESIGN_LOAD, KEY_MAX_DEFL],
+    member_options: [KEY_MEMBER_OPTIONS, KEY_MAX_DEFL],
+    supporting_options: [KEY_SUPPORTING_OPTIONS, KEY_MAX_DEFL],
+    // A leftover default: the builder recomputes Deflection.Max and never reads this value.
+    max_deflection: null,
+    // Optimized-only bounds, sent as strings.
+    total_depth_lb: WEB_TOTAL_DEPTH_LB,
+    total_depth_ub: WEB_TOTAL_DEPTH_UB,
+    total_depth_inc: WEB_TOTAL_DEPTH_INC,
+    top_flange_width_lb: WEB_TOPFLANGE_WIDTH_LB,
+    top_flange_width_ub: WEB_TOPFLANGE_WIDTH_UB,
+    top_flange_width_inc: WEB_TOPFLANGE_WIDTH_INC,
+    bottom_flange_width_lb: WEB_BOTTOMFLANGE_WIDTH_LB,
+    bottom_flange_width_ub: WEB_BOTTOMFLANGE_WIDTH_UB,
+    bottom_flange_width_inc: WEB_BOTTOMFLANGE_WIDTH_INC,
   },
 
   modalConfig: [
@@ -336,57 +319,59 @@ export const plateGirderConfig = {
 
     const params = {
         // --- Basic Module Info ---
-        "Module": KEY_DISP_PLATE_GIRDER_WELDED,
-        "Material": String(inputs.material || "E 250 (Fe 410 W)A"),
-        "Member.Length": memberLength,
+        [KEY_MODULE]: KEY_DISP_PLATE_GIRDER_WELDED,
+        [KEY_MATERIAL]: String(inputs.material || "E 250 (Fe 410 W)A"),
+        [KEY_LENGTH]: memberLength,
         
         // --- Loads ---
-        "Loading.Condition": String(inputs.loading_condition || "Normal"),
-        "Load.Shear": String(inputs.shear_force || "0"),
-        "Load.Moment": String(inputs.bending_moment || "0"),
-        "Loading.Bending_Moment_Shape": String(inputs.bending_moment_shape || "Uniform Loading with pinned-pinned support"),
+        [KEY_LOAD]: String(inputs.loading_condition || "Normal"),
+        [KEY_SHEAR]: String(inputs.shear_force || "0"),
+        [KEY_MOMENT]: String(inputs.bending_moment || "0"),
+        [KEY_BENDING_MOMENT_SHAPE]: String(inputs.bending_moment_shape || "Uniform Loading with pinned-pinned support"),
       
         // --- Design Type ---
-        "Total.Design_Type": String(inputs.design_type || "Customized"),
+        [KEY_OVERALL_DEPTH_PG_TYPE]: String(inputs.design_type || "Customized"),
       
         // --- Thicknesses (String for Customized, Array for Optimized) ---
-        "Web.Thickness": webThickness,
-        "TopFlange.Thickness": topFlangeThickness,
-        "BottomFlange.Thickness": bottomFlangeThickness,
+        [KEY_WEB_THICKNESS_PG]: webThickness,
+        [KEY_TOP_FLANGE_THICKNESS_PG]: topFlangeThickness,
+        [KEY_BOTTOM_FLANGE_THICKNESS_PG]: bottomFlangeThickness,
       
         // --- Design Preferences ---
-        "Design.Design_Type_Flexure": String(inputs.support_type || "Major Laterally Supported"),
-        "Design.Torsional_Restraint": String(inputs.torsional_restraint || "Fully Restrained"),
-        "Design.Warping_Restraint": String(inputs.warping_restraint || "Both flanges fully restrained"),
+        [KEY_DESIGN_TYPE_FLEXURE]: String(inputs.support_type || "Major Laterally Supported"),
+        [KEY_TORSIONAL_RES]: String(inputs.torsional_restraint || "Fully Restrained"),
+        [KEY_WARPING_RES]: String(inputs.warping_restraint || "Both flanges fully restrained"),
         // Deflection.Max is a desktop-side auto-computed (not directly
         // user-editable) field, derived from Structure Type/Design Load/
         // Member Options/Supporting Options (plate_girder.py:max_defl_change).
         // Compute it fresh here rather than trusting a possibly-stale
         // inputs.max_deflection so it always matches the user's actual
         // Deflection Criteria selections.
-        "Design.Max_Deflection": calculateMaxDeflection(
+        [KEY_MAX_DEFL]: calculateMaxDeflection(
           inputs.structure_type || "Highway Bridge",
           inputs.design_load || "Live load",
           inputs.member_options || "Simple Span",
           inputs.supporting_options || "Not Applicable"
         ),
-        "Design.Load": String(inputs.design_load || "Live load"),
-        "Member.Options": String(inputs.member_options || "Simple Span"),
-        "Supporting.Options": String(inputs.supporting_options || "NA"),
-        "Design.Allow_Class": String(inputs.allowable_class || "Plastic"),
-        "Design.Web_Philosophy": String(inputs.web_philosophy || "Thick Web without ITS"),
-        "Design.Support_Width": String(inputs.support_width || "100"),
-        "Design.Design_Method": String(inputs.design_method || "Limit State Design"),
-        "Design.Effective_Area_Parameter": String(inputs.effective_area_parameter || "1.0"),
-        "Design.Length_Overwrite": String(inputs.length_overwrite || "NA"),
-        "Design.ShearBucklingOption": String(inputs.shear_buckling_option || "Simple Post Critical"),
+        // The desktop keeps the structure type in its file; Deflection.Max alone cannot give it back.
+        [KEY_STR_TYPE]: String(inputs.structure_type || "Highway Bridge"),
+        [KEY_DESIGN_LOAD]: String(inputs.design_load || "Live load"),
+        [KEY_MEMBER_OPTIONS]: String(inputs.member_options || "Simple Span"),
+        [KEY_SUPPORTING_OPTIONS]: String(inputs.supporting_options || "NA"),
+        [KEY_ALLOW_CLASS]: prefText(inputs.allowable_class),
+        [KEY_WEB_PHILOSOPHY]: String(inputs.web_philosophy || "Thick Web without ITS"),
+        [KEY_SUPPORT_WIDTH]: String(inputs.support_width || "100"),
+        [KEY_DP_DESIGN_METHOD]: prefText(inputs.design_method),
+        [KEY_EFFECTIVE_AREA_PARA]: prefText(inputs.effective_area_parameter),
+        [KEY_LENGTH_OVERWRITE]: prefText(inputs.length_overwrite),
+        [KEY_ShearBucklingOption]: String(inputs.shear_buckling_option || "Simple Post Critical"),
       
         // --- Stiffener Settings ---
-        "Design.IntermediateStiffener": String(inputs.intermediate_stiffener || "No"),
-        "Design.IntermediateStiffener.Spacing": String(inputs.intermediate_stiffener_spacing || "NA"),
-        "Design.IntermediateStiffener.Thickness": String(inputs.intermediate_stiffener_thickness || "Standard"),
-        "Design.LongitudnalStiffener": String(inputs.longitudinal_stiffener || "No"),
-        "Design.LongitudnalStiffener.Thickness": String(inputs.longitudinal_stiffener_thickness || "Standard"),
+        [KEY_IntermediateStiffener]: String(inputs.intermediate_stiffener || "No"),
+        [KEY_IntermediateStiffener_spacing]: String(inputs.intermediate_stiffener_spacing || "NA"),
+        [KEY_IntermediateStiffener_thickness]: String(inputs.intermediate_stiffener_thickness || "Standard"),
+        [KEY_LongitudnalStiffener]: String(inputs.longitudinal_stiffener || "No"),
+        [KEY_LongitudnalStiffener_thickness]: String(inputs.longitudinal_stiffener_thickness || "Standard"),
         
         // --- Additional Girder Data ---
         "Symmetry": String(inputs.symmetry || "Symmetrical")
@@ -394,35 +379,35 @@ export const plateGirderConfig = {
 
     // Add design type specific params
     if (inputs.design_type === "Customized") {
-      params["Total.Depth"] = String(inputs.total_depth || "500");
-      params["Topflange.Width"] = String(inputs.top_flange_width || "200");
-      params["Bottomflange.Width"] = String(inputs.bottom_flange_width || "200");
+      params[KEY_OVERALL_DEPTH_PG] = String(inputs.total_depth || "500");
+      params[KEY_TOP_Bflange_PG] = String(inputs.top_flange_width || "200");
+      params[KEY_BOTTOM_Bflange_PG] = String(inputs.bottom_flange_width || "200");
     } else if (inputs.design_type === "Optimized") {
       // For optimized, these are not required in set_input_values but we set defaults
-      params["Total.Depth"] = "1";
-      params["Topflange.Width"] = "1";
-      params["Bottomflange.Width"] = "1";
+      params[KEY_OVERALL_DEPTH_PG] = "1";
+      params[KEY_TOP_Bflange_PG] = "1";
+      params[KEY_BOTTOM_Bflange_PG] = "1";
       
       // Add optimization bounds if provided
       if (inputs.total_depth_lb && inputs.total_depth_ub) {
-        params["Total.Depth_lb"] = String(inputs.total_depth_lb);
-        params["Total.Depth_ub"] = String(inputs.total_depth_ub);
+        params[WEB_TOTAL_DEPTH_LB] = String(inputs.total_depth_lb);
+        params[WEB_TOTAL_DEPTH_UB] = String(inputs.total_depth_ub);
         if (inputs.total_depth_inc) {
-          params["Total.Depth_inc"] = String(inputs.total_depth_inc);
+          params[WEB_TOTAL_DEPTH_INC] = String(inputs.total_depth_inc);
         }
       }
       if (inputs.top_flange_width_lb && inputs.top_flange_width_ub) {
-        params["Topflange.Width_lb"] = String(inputs.top_flange_width_lb);
-        params["Topflange.Width_ub"] = String(inputs.top_flange_width_ub);
+        params[WEB_TOPFLANGE_WIDTH_LB] = String(inputs.top_flange_width_lb);
+        params[WEB_TOPFLANGE_WIDTH_UB] = String(inputs.top_flange_width_ub);
         if (inputs.top_flange_width_inc) {
-          params["Topflange.Width_inc"] = String(inputs.top_flange_width_inc);
+          params[WEB_TOPFLANGE_WIDTH_INC] = String(inputs.top_flange_width_inc);
         }
       }
       if (inputs.bottom_flange_width_lb && inputs.bottom_flange_width_ub) {
-        params["Bottomflange.Width_lb"] = String(inputs.bottom_flange_width_lb);
-        params["Bottomflange.Width_ub"] = String(inputs.bottom_flange_width_ub);
+        params[WEB_BOTTOMFLANGE_WIDTH_LB] = String(inputs.bottom_flange_width_lb);
+        params[WEB_BOTTOMFLANGE_WIDTH_UB] = String(inputs.bottom_flange_width_ub);
         if (inputs.bottom_flange_width_inc) {
-          params["Bottomflange.Width_inc"] = String(inputs.bottom_flange_width_inc);
+          params[WEB_BOTTOMFLANGE_WIDTH_INC] = String(inputs.bottom_flange_width_inc);
         }
       }
     }
@@ -431,12 +416,12 @@ export const plateGirderConfig = {
     if (inputs.intermediate_stiffener_thickness === "Customized" && 
         Array.isArray(inputs.intermediate_stiffener_thickness_val) && 
         inputs.intermediate_stiffener_thickness_val.length > 0) {
-      params["Design.IntermediateStiffener.Thickness_Values"] = inputs.intermediate_stiffener_thickness_val;
+      params[WEB_DESIGN_INTERMEDIATESTIFFENER_THICKNESS_VALUES] = inputs.intermediate_stiffener_thickness_val;
     }
     if (inputs.longitudinal_stiffener_thickness === "Customized" && 
         Array.isArray(inputs.longitudinal_stiffener_thickness_val) && 
         inputs.longitudinal_stiffener_thickness_val.length > 0) {
-      params["Design.LongitudnalStiffener.Thickness_Values"] = inputs.longitudinal_stiffener_thickness_val;
+      params[WEB_DESIGN_LONGITUDNALSTIFFENER_THICKNESS_VALUES] = inputs.longitudinal_stiffener_thickness_val;
     }
 
     return params;
@@ -458,15 +443,6 @@ export const plateGirderConfig = {
           label: "Material",
           type: "select",
           options: "materialList",
-          onChange: (value, inputs, setInputs, materialList) => {
-            const material = materialList.find(item => item.id === value);
-            if (material) {
-              setInputs({
-                ...inputs,
-                material: material.Grade,
-              });
-            }
-          }
         },
         {
           key: "design_type",

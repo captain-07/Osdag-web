@@ -7,7 +7,8 @@ services:
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
       POSTGRES_DB: ${DATABASE_NAME:-postgres_Intg_osdag}
     ports:
-      - "${DB_HOST_PORT:-5433}:5432"
+      # Loopback only: the database is for host tools on this machine, never the network.
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
     volumes:
       - postgres_data_dev:/var/lib/postgresql/data
     healthcheck:
@@ -34,7 +35,9 @@ services:
     restart: unless-stopped
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     ports:
-      - "8000:8000"
+      # Loopback by default. The cloudflared tunnel reaches the frontend over the Docker network, not
+      # through this port; set BACKEND_BIND_ADDR=0.0.0.0 only to load-test from another machine.
+      - "${BACKEND_BIND_ADDR:-127.0.0.1}:${BACKEND_HOST_PORT:-8000}:8000"
     volumes:
       - .:/app
     environment:
@@ -43,6 +46,8 @@ services:
       DEBUG: ${DEBUG:-True}
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,.trycloudflare.com}
+      # 0: guests are told apart by socket address (no trusted proxy). See .env.example.
+      NUM_PROXIES: ${NUM_PROXIES:-0}
       DATABASE_NAME: ${DATABASE_NAME:-postgres_Intg_osdag}
       DATABASE_USER: ${DATABASE_USER:-osdagdeveloper}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
@@ -120,7 +125,8 @@ services:
       network: host
     restart: unless-stopped
     ports:
-      - "5173:5173"
+      # Loopback by default; the cloudflared tunnel uses http://frontend:5173 on the Docker network.
+      - "${FRONTEND_BIND_ADDR:-127.0.0.1}:${FRONTEND_HOST_PORT:-5173}:5173"
     volumes:
       - ./frontend:/app
       - /app/node_modules
@@ -138,7 +144,7 @@ services:
     platform: linux/amd64
     restart: unless-stopped
     ports:
-      - "8086:8086"   # InfluxDB UI + API  →  http://<server-ip>:8086
+      - "127.0.0.1:8086:8086"   # InfluxDB UI + API, this machine only  →  http://localhost:8086
     environment:
       DOCKER_INFLUXDB_INIT_MODE:         setup
       DOCKER_INFLUXDB_INIT_USERNAME:     osdag_admin
@@ -161,12 +167,11 @@ services:
     platform: linux/amd64
     restart: unless-stopped
     ports:
-      - "3001:3000"   # Grafana UI  →  http://<server-ip>:3001
+      - "127.0.0.1:3001:3000"   # Grafana UI, this machine only  →  http://localhost:3001
     environment:
       GF_SECURITY_ADMIN_USER:     admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
-      GF_AUTH_ANONYMOUS_ENABLED:  "true"        # allow LAN users to view without login
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_ANONYMOUS_ENABLED:  "false"       # every viewer signs in
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/osdag_load_test.json
       GF_SERVER_ROOT_URL:         "%(protocol)s://%(domain)s:%(http_port)s"
       # Read by the InfluxDB datasource in monitoring/grafana/provisioning.

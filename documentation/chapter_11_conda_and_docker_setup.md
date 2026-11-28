@@ -24,7 +24,7 @@ conda activate osdag-web
 # Install Pip dependencies for backend web frameworks
 pip install -r requirements.txt
 ```
-The python packages installed via pip are registered in [requirements.txt](../requirements.txt).
+The python packages installed via pip are registered in [requirements.txt](../requirements.txt). Every listed package is pinned to an exact version (`==`), the one the project is developed and tested with, so a fresh install, the Docker image and CI resolve the same set. Packages that are not listed (transitive dependencies) are resolved by pip. To change a pin, edit `requirements.txt`, check it with `pip install --dry-run --ignore-installed -r requirements.txt` and run the backend tests; Dependabot proposes updates weekly, also for `monitoring/requirements.txt` and `load_tests/requirements.txt` (their own `pip` entries in `dependabot.yml`). `PySide6` and `PyQt5` come from pip, except on Windows where the conda-forge `pyside6` replaces the pip build (see the Windows installation guide).
 
 ### 2. Multi-Service Local Launcher
 The local setup is managed using [osdagweb.sh](../osdagweb.sh). This script automates starting the system dependencies locally:
@@ -100,7 +100,7 @@ graph TD
 Compose reads variables from a root `.env` file, created by copying `.env.example`. `SECRET_KEY`, `DATABASE_PASSWORD`, `INFLUXDB_TOKEN`, `INFLUXDB_ADMIN_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` have no defaults and Compose refuses to start without them; see the "Create the `.env` File" step of the [Linux installation guide](general/installation_docs_linux.md) for details.
 
 ### 1. Database & Cache Services
-* **`db`**: Runs PostgreSQL 14 on container port 5432, mapping to host port 5433 to avoid conflicts. Declares the volume `postgres_data_dev` to persist transactional tables.
+* **`db`**: Runs PostgreSQL 14 on container port 5432, mapping to port 5433 (`DB_HOST_PORT`) on the host's loopback interface only (`127.0.0.1`), so the database is reachable from tools on the same machine but never from the network. Containers reach it as `db:5432` and are not affected. Declares the volume `postgres_data_dev` to persist transactional tables.
 * **`redis`**: Instantiates a Redis 7 cache server to manage Celery task queues.
 
 ### 2. Django & Celery Integration
@@ -151,6 +151,17 @@ The production deployment in [docker-compose.prod.yml](../docker-compose.prod.ym
 * **Healthchecks**: Every service except `cloudflared` has a healthcheck, and `depends_on` waits for `db`, `redis` and `backend` to be healthy. `backend` calls `/api/health/`, the Celery workers use `celery inspect ping`, and `frontend` fetches `/` from Nginx.
 * **Static Asset Persistence**: Declares dedicated volume mounts (`static_volume`, `media_volume`, `osifiles_volume`) shared between the backend, frontend, and Celery workers to store user calculations, reports, and CAD drawings.
 
+### 1a. Client Addresses Behind the Tunnel (`NUM_PROXIES`)
+Every public request travels visitor -> Cloudflare -> `cloudflared` -> nginx (`frontend`) -> Django. Django never sees the visitor's socket: its `REMOTE_ADDR` is the nginx container, and nginx's own `$remote_addr` is the `cloudflared` container. The guest throttles (`anon`, `cad_export_anon`, the section import/export limits) and the plate girder WebSocket limit need the visitor's address, so the config is:
+
+* **Cloudflare** sets `CF-Connecting-IP` to the visitor's address and replaces any value a client sends. Port 80 of nginx is published on `127.0.0.1` only, so the tunnel is the only way in.
+* **nginx** ([frontend/nginx.conf](../frontend/nginx.conf)) maps `CF-Connecting-IP` (or `$remote_addr` when it is absent, such as a request from the host) to `$client_ip` and sends it to Django, on both `/api/` and `/ws/`, as `X-Real-IP` and as `X-Forwarded-For`. It **replaces** `X-Forwarded-For` rather than appending to it (`$proxy_add_x_forwarded_for` would keep whatever chain the client sent), so Django receives exactly one address. The WebSocket route sets `X-Real-IP` too; `client_ident` in `plate_girder/optimization_limits.py` reads it.
+* **Django** takes the throttle address `NUM_PROXIES` hops from the right of `X-Forwarded-For` (the `NUM_PROXIES` environment variable, read in `config/settings.py` into `REST_FRAMEWORK['NUM_PROXIES']`). `docker-compose.prod.yml` sets it to `1`: the one hop is nginx's single address.
+
+Counting `NUM_PROXIES`: it is the number of trusted proxies that add an entry to `X-Forwarded-For`, starting from the one next to Django. Each appending proxy adds the address it received the request from, so the client address is `NUM_PROXIES` entries from the right; everything to its left is client-supplied and ignored. With the default of `0` (and in development) the header is ignored and the socket address is used. Do not set it higher than the real number of appending proxies, since then the entry it picks is one the client wrote. If the chain changes (a different proxy in front of nginx, or nginx appending instead of replacing), change this number with it. A value left unset in Django's own settings would make DRF key on the whole header, which a client can vary on every request to get a new throttle bucket each time; that is why the setting always has a number.
+
+To check a deployment, send `curl -H 'X-Forwarded-For: 1.2.3.4' https://<site>/api/...` repeatedly past the guest limit of an endpoint: the requests must still be throttled together.
+
 ### 2. Specialized Celery Worker Splits
 To prevent heavy design computations from blocking report generation, production workers are divided into two specialized service queues. The design task calculates the design and builds its 3D model in one go, so there is no separate CAD worker:
 
@@ -194,7 +205,17 @@ ports:
 >
 > **Recommended Fix**: Map database ports using environment variables (e.g. `ports: - "${DB_HOST_PORT:-5433}:5432"`) to allow dynamic port allocation.
 
-**Resolution**: Resolved by modifying the `ports` attribute of the `db` service in [docker-compose.yml](../docker-compose.yml) to use environment variable interpolation with default fallback: `ports: - "${DB_HOST_PORT:-5433}:5432"`.
+**Resolution**: Resolved by modifying the `ports` attribute of the `db` service in [docker-compose.yml](../docker-compose.yml) to use environment variable interpolation with default fallback, bound to the loopback interface: `ports: - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"`.
+
+### 3. Which Dev Ports Are Published, and to Whom
+| Service | Host port | Bound to | Why |
+|---|---|---|---|
+| `db` (PostgreSQL) | `DB_HOST_PORT` (5433) | `127.0.0.1` only | Never needed from another machine; password-protected but should not be exposed. |
+| `influxdb`, `grafana` | 8086, 3001 | see [Chapter 13](chapter_13_metrics_telemetry.md) | Metrics tools for the developer's own machine. |
+| `backend` (Django) | `BACKEND_HOST_PORT` (8000) | `127.0.0.1` (`BACKEND_BIND_ADDR`) | Browsers and tools on this machine. The Vite proxy reaches it as `backend:8000` on the Docker network. |
+| `frontend` (Vite) | `FRONTEND_HOST_PORT` (5173) | `127.0.0.1` (`FRONTEND_BIND_ADDR`) | Browsers on this machine. The `cloudflared` demo tunnel reaches it as `http://frontend:5173` on the Docker network, so the host port is not involved. |
+
+The backend and the frontend are bound to the loopback interface like the database. `cloudflared` (`--url http://frontend:5173`) and the Vite proxy (`VITE_PROXY_BACKEND_URL=http://backend:8000`) both use service names on the Docker network, so the tunnel and the in-browser API calls through it keep working. To reach the dev stack from another machine, for example to run the load tests against it, set `BACKEND_BIND_ADDR=0.0.0.0` (and `FRONTEND_BIND_ADDR=0.0.0.0` if needed) in `.env`, and only on a trusted network. Production uses `docker-compose.prod.yml`, which publishes only the reverse proxy, on `127.0.0.1`.
 
 ---
 
@@ -215,7 +236,7 @@ Users' custom sections and materials are no longer written into the bundled SQLi
 
 The standard catalog (Beams, Columns, Angles, Channels, EqualAngle, UnequalAngle, SHS, RHS, CHS, Bolt, Bolt_fy_fu, Anchor_Bolt, Angle_Pitch and Material) exists once: in the SQLite file bundled with `osdag_core` (`osdag_core/data/ResourceFiles/Database/Intg_osdag.sqlite`, path `osdag_core.Common.PATH_TO_DATABASE`). The calculation engine reads it directly, and the web backend reads it through [catalog.py](../backend/apps/core/catalog.py), which opens it read-only, caches each table and returns rows keyed by the API's field names (for example `Yield_Stress_less_than_20` for Material's `Yield Stress (< 20)`). When `osdag_core` is upgraded, the web UI sees the new catalog without any import step.
 
-Earlier versions kept a second copy of the catalog in PostgreSQL, loaded by `populate_database.py`. That copy rounded values to two decimals and had drifted from the SQLite file, so it was removed: the catalog models, `populate_database.py` and `postgres_Intg_osdag.sql` are gone, and migration `core.0017_delete_postgres_catalog` drops the old tables. User data stays in PostgreSQL (`CustomMaterials` and the `UserCustom*` section tables) and is merged in ahead of the catalog.
+Earlier versions kept a second copy of the catalog in PostgreSQL, loaded by `populate_database.py`. That copy rounded values to two decimals and had drifted from the SQLite file, so it was removed: the catalog models, `populate_database.py` and `postgres_Intg_osdag.sql` are gone, and migration `core.0017_delete_postgres_catalog` drops the old tables. User data stays in PostgreSQL (`CustomMaterials` and the `UserCustom*` section tables) and is merged in ahead of the catalog. The `UserCustom*` tables store section values as floats, as the desktop's SQLite file stores them as `REAL`, so numbers copied from the catalog import unchanged.
 
 Dropdown lists list each designation once, even where the catalog repeats it (such as `WB 200`), because `osdag_core` only ever uses the first matching row.
 
@@ -258,6 +279,19 @@ Limits:
 * **CodeQL** ([codeql.yml](../.github/workflows/codeql.yml)) scans pull requests and pushes to `25april`, and runs weekly.
 * **release-please** ([release-please.yml](../.github/workflows/release-please.yml)) keeps a release pull request open on `25april` with the next version and `CHANGELOG.md`, built from conventional commits (`feat:`, `fix:`, ...). Merging it creates the version tag and GitHub release.
 * **cloudflared** is pinned to a fixed version in both compose files instead of `latest`.
+
+### 5a. The Default Branch Name in the Workflows
+The workflows are written for the default branch `25april`. Where GitHub accepts an expression, they read the name from the repository instead of repeating it: the CI concurrency rule (runs on the default branch are never cancelled), the Rollback guard (it only runs from the default branch) and the CD job condition (the run's branch must equal the default branch) all use `github.event.repository.default_branch`.
+
+Triggers cannot do this: `on.push.branches`, `on.pull_request.branches` and `on.workflow_run.branches` take only literal names, and so does `target-branch` in `dependabot.yml`. If the default branch is ever renamed, change the literal `25april` in these places in the same change as the rename:
+* `ci.yml`: `on.pull_request.branches`
+* `cd.yml`: `on.workflow_run.branches`
+* `codeql.yml`: `on.pull_request.branches` and `on.push.branches`
+* `secrets.yml`: `on.pull_request.branches`
+* `release-please.yml`: `on.push.branches`
+* `dependabot.yml`: `target-branch` (seven entries)
+
+The `production` environment's deployment-branch rule (Settings -> Environments) also names the branch and has to be updated by hand. The expression-based checks follow the rename on their own. CD and Release Please stay disabled on the fork until the production setup below is done; editing the branch name does not enable them.
 
 ### 6. One-Time Setup
 GitHub (repository settings):

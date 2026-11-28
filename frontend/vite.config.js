@@ -5,6 +5,12 @@ const backendTarget = process.env.VITE_PROXY_BACKEND_URL || 'http://127.0.0.1:80
 
 export default defineConfig({
   plugins: [react()],
+  test: {
+    environment: 'node',
+    // The component tests (*.test.jsx) switch to jsdom with a `// @vitest-environment jsdom` comment.
+    include: ['src/**/*.test.{js,jsx}'],
+    setupFiles: ['./src/test/setup.js'],
+  },
   server: {
     host: true,
     port: 5173,

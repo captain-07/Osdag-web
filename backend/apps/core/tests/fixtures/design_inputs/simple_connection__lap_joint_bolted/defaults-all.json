@@ -44,10 +44,6 @@
       "12.9"
     ],
     "Bolt.Type": "Bearing Bolt",
-    "Bolt.Bolt_Hole_Type": "Standard",
-    "Bolt.Slip_Factor": "0.3",
-    "Detailing.Edge_type": "Sheared or hand flame cut",
-    "Bolt.TensionType": "Non Pre-tensioned",
     "Design.For": "Tension"
   }
 }

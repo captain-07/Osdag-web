@@ -39,7 +39,7 @@
       "12.9"
     ],
     "Bolt.Slip_Factor": "0.3",
-    "Bolt.TensionType": "Non Pre-tensioned",
+    "Bolt.TensionType": "Non pre-tensioned",
     "Bolt.Type": "Bearing Bolt",
     "Connectivity": "Column Web-Beam Web",
     "Connector.Material": "E 250 (Fe 410 W)A",
@@ -50,8 +50,6 @@
     "Load.Shear": "100",
     "Material": "E 250 (Fe 410 W)A",
     "Module": "Cleat Angle Connection",
-    "Weld.Fab": "Shop Weld",
-    "Weld.Material_Grade_OverWrite": "410",
     "Connector.Angle_List": [
       "50 x 50 x 3",
       "50 x 50 x 4",

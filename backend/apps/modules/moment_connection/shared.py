@@ -11,8 +11,6 @@ from OCC.Core import BRepTools
 from OCC.Core.Message import Message_ProgressRange
 
 from apps.core.utils import (
-    MissingKeyError, InvalidInputTypeError,
-    contains_keys, custom_list_validation, float_able, int_able, is_yes_or_no, validate_list_type,
     write_stl, build_raw_output_dict,
 )
 
@@ -58,132 +56,6 @@ def setup_for_cad(cdl: CommonDesignLogic, module_class):
 # beam_beam_cover_plate_bolted and column_column_cover_plate_bolted are
 # near-byte-identical modulo which osdag_core module class they wrap.
 
-COVER_PLATE_BOLTED_REQUIRED_KEYS = [
-    "Bolt.Bolt_Hole_Type",
-    "Bolt.Diameter",
-    "Bolt.Grade",
-    "Bolt.Slip_Factor",
-    "Bolt.TensionType",
-    "Bolt.Type",
-    "Connector.Flange_Plate.Preferences",
-    "Connector.Flange_Plate.Thickness_list",
-    "Connector.Material",
-    "Connector.Web_Plate.Thickness_List",
-    "Design.Design_Method",
-    "Detailing.Corrosive_Influences",
-    "Detailing.Edge_type",
-    "Detailing.Gap",
-    "Load.Axial",
-    "Load.Moment",
-    "Load.Shear",
-    "Material",
-    "Member.Designation",
-    "Member.Material",
-    "Module",
-]
-
-
-def validate_cover_plate_bolted_input(input_values):
-    """Validate type for all values in a beam/column cover-plate bolted design dict."""
-    required_keys = COVER_PLATE_BOLTED_REQUIRED_KEYS
-    missing_keys = contains_keys(input_values, required_keys)
-    if missing_keys != None:
-        raise MissingKeyError(missing_keys[0])
-
-    if not isinstance(input_values["Bolt.Bolt_Hole_Type"], str):
-        raise InvalidInputTypeError("Bolt.Bolt_Hole_Type", "str")
-
-    bolt_diameter = input_values["Bolt.Diameter"]
-    if (not isinstance(bolt_diameter, list)
-            or not validate_list_type(bolt_diameter, str)
-            or not custom_list_validation(bolt_diameter, int_able)):
-        raise InvalidInputTypeError(
-            "Bolt.Diameter", "non empty List[str] where all items can be converted to int")
-
-    bolt_grade = input_values["Bolt.Grade"]
-    if (not isinstance(bolt_grade, list)
-            or not validate_list_type(bolt_grade, str)
-            or not custom_list_validation(bolt_grade, float_able)):
-        raise InvalidInputTypeError(
-            "Bolt.Grade", "non empty List[str] where all items can be converted to float")
-
-    bolt_slipfactor = input_values["Bolt.Slip_Factor"]
-    if (not isinstance(bolt_slipfactor, str)
-            or not float_able(bolt_slipfactor)):
-        raise InvalidInputTypeError(
-            "Bolt.Slip_Factor", "str where str can be converted to float")
-
-    if not isinstance(input_values["Bolt.TensionType"], str):
-        raise InvalidInputTypeError("Bolt.TensionType", "str")
-
-    if not isinstance(input_values["Bolt.Type"], str):
-        raise InvalidInputTypeError("Bolt.Type", "str")
-
-    if not isinstance(input_values["Connector.Flange_Plate.Preferences"], str):
-        raise InvalidInputTypeError("Connector.Flange_Plate.Preferences", "str")
-
-    flange_thickness_list = input_values["Connector.Flange_Plate.Thickness_list"]
-    if (not isinstance(flange_thickness_list, list)
-            or not validate_list_type(flange_thickness_list, str)
-            or not custom_list_validation(flange_thickness_list, int_able)):
-        raise InvalidInputTypeError(
-            "Connector.Flange_Plate.Thickness_list", "List[str] where all items can be converted to int")
-
-    if not isinstance(input_values["Connector.Material"], str):
-        raise InvalidInputTypeError("Connector.Material", "str")
-
-    web_thickness_list = input_values["Connector.Web_Plate.Thickness_List"]
-    if (not isinstance(web_thickness_list, list)
-            or not validate_list_type(web_thickness_list, str)
-            or not custom_list_validation(web_thickness_list, int_able)):
-        raise InvalidInputTypeError(
-            "Connector.Web_Plate.Thickness_List", "List[str] where all items can be converted to int")
-
-    if not isinstance(input_values["Design.Design_Method"], str):
-        raise InvalidInputTypeError("Design.Design_Method", "str")
-
-    if not is_yes_or_no(input_values["Detailing.Corrosive_Influences"]):
-        raise InvalidInputTypeError(
-            "Detailing.Corrosive_Influences", "'Yes' or 'No'")
-
-    if not isinstance(input_values["Detailing.Edge_type"], str):
-        raise InvalidInputTypeError("Detailing.Edge_type", "str")
-
-    detailing_gap = input_values["Detailing.Gap"]
-    if (not isinstance(detailing_gap, str)
-            or not int_able(detailing_gap)):
-        raise InvalidInputTypeError(
-            "Detailing.Gap", "str where str can be converted to int")
-
-    load_axial = input_values["Load.Axial"]
-    if (not isinstance(load_axial, str)
-            or not int_able(load_axial)):
-        raise InvalidInputTypeError(
-            "Load.Axial", "str where str can be converted to int")
-
-    load_moment = input_values["Load.Moment"]
-    if not isinstance(load_moment, str) or not int_able(load_moment):
-        raise InvalidInputTypeError("Load.Moment", "str where str can be converted to int")
-
-    load_shear = input_values["Load.Shear"]
-    if (not isinstance(load_shear, str)
-            or not int_able(load_shear)):
-        raise InvalidInputTypeError(
-            "Load.Shear", "str where str can be converted to int")
-
-    if not isinstance(input_values["Material"], str):
-        raise InvalidInputTypeError("Material", "str")
-
-    if not isinstance(input_values["Member.Designation"], str):
-        raise InvalidInputTypeError("Member.Designation", "str")
-
-    if not isinstance(input_values["Member.Material"], str):
-        raise InvalidInputTypeError("Member.Material", "str")
-
-    if not isinstance(input_values["Module"], str):
-        raise InvalidInputTypeError("Module", "str")
-
-
 def create_cover_plate_bolted_module(module_class):
     """Create an instance of the given cover-plate module design class and set it up for use."""
     module = module_class()
@@ -193,11 +65,8 @@ def create_cover_plate_bolted_module(module_class):
 
 def create_cover_plate_bolted_from_input(module_class, input_values):
     """Create an instance of the given cover-plate module design class from input values."""
-    try:
-        module = create_cover_plate_bolted_module(module_class)
-    except Exception as e:
-        print('e in create_module : ', e)
-        print('error in creating module')
+    # A module that cannot be created is an error of its own: let it reach the caller as it is.
+    module = create_cover_plate_bolted_module(module_class)
 
     try:
         print("INPUT SET FOR FINAL OUTPUT", input_values)

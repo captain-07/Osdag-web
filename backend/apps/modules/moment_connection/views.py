@@ -15,15 +15,13 @@ from osdag_core.Common import (
 )
 from .registry import MomentConnectionRegistry
 from apps.core.utils.module_helpers import (
-    handle_design_request,
     trigger_async_design,
     trigger_async_report
 )
 from apps.core import catalog
 from apps.core.models import CustomMaterials
-from apps.core.api.design.report_customization_api import generate_initial_report_core
 from apps.sections.options_merge import merge_user_sections_into_options
-from apps.core.utils.api_errors import error_response
+from apps.core.utils.api_errors import error_response, internal_error_response
 
 
 # Mapping from moment-connection submodule slug to report module_id
@@ -209,6 +207,6 @@ class MomentConnectionViewSet(viewsets.ViewSet):
                 )
 
             return error_response('submodule_not_found', f'Sub-module {slug} not found', 404)
-        except Exception as e:
-            return error_response('internal_error', str(e), 500)
+        except Exception:
+            return internal_error_response("Options for the moment connection module")
     

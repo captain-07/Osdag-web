@@ -6,8 +6,8 @@ dimensions from loads/constraints).
 """
 from apps.core.utils import (
     validate_arr, validate_num, validate_string,
-    MissingKeyError, InvalidInputTypeError,
-    contains_keys, custom_list_validation, float_able, int_able, is_yes_or_no, validate_list_type,
+    InvalidInputTypeError,
+    custom_list_validation, int_able, is_yes_or_no, validate_list_type,
     build_raw_output_dict
 )
 # PlateGirderWelded will be imported when needed in create_module()
@@ -31,42 +31,20 @@ from osdag_core.Common import (
 )
 import sys
 import os
+import threading
+from contextlib import contextmanager
 from typing import Dict, Any, List, Tuple
 import traceback
 import json
+from .schema import PlateGirderInput
+from apps.core.web_keys import (
+    WEB_DESIGN_INTERMEDIATESTIFFENER_THICKNESS_VALUES,
+    WEB_DESIGN_LONGITUDNALSTIFFENER_THICKNESS_VALUES,
+)
 
 old_stdout = sys.stdout  # Backup log
 sys.stdout = open(os.devnull, "w")  # redirect stdout
 sys.stdout = old_stdout  # Reset log
-
-
-def get_required_keys() -> List[str]:
-    """Return all required input parameters for the plate girder module."""
-    return [
-        "Module",                           # KEY_MODULE
-        "Material",                         # KEY_MATERIAL
-        "Member.Length",                    # KEY_LENGTH
-        "Loading.Condition",                # KEY_LOAD
-        "Load.Shear",                       # KEY_SHEAR
-        "Load.Moment",                      # KEY_MOMENT
-        "Total.Design_Type",                # KEY_OVERALL_DEPTH_PG_TYPE ('Customized' or 'Optimized')
-        "Web.Thickness",                    # KEY_WEB_THICKNESS_PG (list)
-        "TopFlange.Thickness",               # KEY_TOP_FLANGE_THICKNESS_PG (list)
-        "BottomFlange.Thickness",           # KEY_BOTTOM_FLANGE_THICKNESS_PG (list)
-        "Design.Design_Type_Flexure",        # KEY_DESIGN_TYPE_FLEXURE
-        "Loading.Bending_Moment_Shape",      # KEY_BENDING_MOMENT_SHAPE
-        "Design.Torsional_Restraint",       # KEY_TORSIONAL_RES
-        "Design.Warping_Restraint",         # KEY_WARPING_RES
-        "Design.Max_Deflection",            # KEY_MAX_DEFL
-        "Design.Allow_Class",               # KEY_ALLOW_CLASS
-        "Design.Web_Philosophy",            # KEY_WEB_PHILOSOPHY
-        "Design.Support_Width",              # KEY_SUPPORT_WIDTH
-        "Design.IntermediateStiffener",      # KEY_IntermediateStiffener
-        "Design.IntermediateStiffener.Spacing",  # KEY_IntermediateStiffener_spacing
-        "Design.IntermediateStiffener.Thickness", # KEY_IntermediateStiffener_thickness
-        "Design.LongitudnalStiffener",      # KEY_LongitudnalStiffener
-        "Design.LongitudnalStiffener.Thickness", # KEY_LongitudnalStiffener_thickness
-    ]
 
 
 def get_optimization_required_keys() -> List[str]:
@@ -77,117 +55,99 @@ def get_optimization_required_keys() -> List[str]:
     as they will be optimized by PSO.
     """
     return [
-        "Module",
-        "Material",
-        "Member.Length",
-        "Loading.Condition",
-        "Load.Shear",
-        "Load.Moment",
-        "Total.Design_Type",  # Must be "Optimized"
-        "Web.Thickness",  # List of available thicknesses for discrete snapping
-        "TopFlange.Thickness",  # List of available thicknesses
-        "BottomFlange.Thickness",  # List of available thicknesses
-        "Design.Design_Type_Flexure",
-        "Loading.Bending_Moment_Shape",
-        "Design.Torsional_Restraint",
-        "Design.Warping_Restraint",
-        "Design.Max_Deflection",
-        "Design.Allow_Class",
-        "Design.Web_Philosophy",  # Used to determine is_thick_web
-        "Design.Support_Width",
-        "Design.IntermediateStiffener",
-        "Design.IntermediateStiffener.Spacing",
-        "Design.IntermediateStiffener.Thickness",
-        "Design.LongitudnalStiffener",
-        "Design.LongitudnalStiffener.Thickness",
+        KEY_MODULE,
+        KEY_MATERIAL,
+        KEY_LENGTH,
+        KEY_LOAD,
+        KEY_SHEAR,
+        KEY_MOMENT,
+        KEY_OVERALL_DEPTH_PG_TYPE,  # Must be "Optimized"
+        KEY_WEB_THICKNESS_PG,  # List of available thicknesses for discrete snapping
+        KEY_TOP_FLANGE_THICKNESS_PG,  # List of available thicknesses
+        KEY_BOTTOM_FLANGE_THICKNESS_PG,  # List of available thicknesses
+        KEY_DESIGN_TYPE_FLEXURE,
+        KEY_BENDING_MOMENT_SHAPE,
+        KEY_TORSIONAL_RES,
+        KEY_WARPING_RES,
+        KEY_MAX_DEFL,
+        KEY_ALLOW_CLASS,
+        KEY_WEB_PHILOSOPHY,  # Used to determine is_thick_web
+        KEY_SUPPORT_WIDTH,
+        KEY_IntermediateStiffener,
+        KEY_IntermediateStiffener_spacing,
+        KEY_IntermediateStiffener_thickness,
+        KEY_LongitudnalStiffener,
+        KEY_LongitudnalStiffener_thickness,
         # Optional but recommended:
         # "Symmetry",  # Used to determine is_symmetric (defaults to "Symmetrical")
     ]
 
 
 def validate_input(input_values: Dict[str, Any]) -> None:
-    """Validate type for all values in design dict. Raise error when invalid"""
-    required_keys = get_required_keys()
-    missing_keys = contains_keys(input_values, required_keys)
-    if missing_keys is not None:
-        raise MissingKeyError(missing_keys[0])
+    """Check the design request against the plate girder model. Raise ValidationError when invalid."""
+    PlateGirderInput.validate_request(input_values)
 
-    # Validate string keys
-    str_keys = [
-        "Module",
-        "Material",
-        "Loading.Condition",
-        "Total.Design_Type",
-        "Design.Design_Type_Flexure",
-        "Loading.Bending_Moment_Shape",
-        "Design.Torsional_Restraint",
-        "Design.Warping_Restraint",
-        "Design.Max_Deflection",
-        "Design.Allow_Class",
-        "Design.Web_Philosophy",
-        "Design.IntermediateStiffener",
-        "Design.IntermediateStiffener.Thickness",
-        "Design.LongitudnalStiffener",
-        "Design.LongitudnalStiffener.Thickness",
-    ]
-    for key in str_keys:
-        if not isinstance(input_values.get(key), str):
-            raise InvalidInputTypeError(key, "str")
 
-    # Validate numeric keys (as strings that can be converted to float)
-    # Some fields can be "NA" (optional fields)
-    num_keys_required = [
-        "Member.Length",
-        "Load.Shear",
-        "Load.Moment",
-        "Design.Support_Width",
-    ]
-    for key in num_keys_required:
-        if not isinstance(input_values.get(key), str) or not float_able(input_values.get(key)):
-            raise InvalidInputTypeError(key, "str where str can be converted to float")
-    
-    # Optional numeric keys that can be "NA"
-    num_keys_optional = [
-        "Design.IntermediateStiffener.Spacing",
-    ]
-    for key in num_keys_optional:
-        value = input_values.get(key)
-        if value is not None:
-            if not isinstance(value, str):
-                raise InvalidInputTypeError(key, "str where str can be converted to float or 'NA'")
-            # Allow "NA" or numeric string
-            if value.upper() != "NA" and not float_able(value):
-                raise InvalidInputTypeError(key, "str where str can be converted to float or 'NA'")
+def _derive_stiffener_lists(design_dict: Dict[str, Any], input_values: Dict[str, Any]) -> None:
+    """
+    Put the request's stiffener thickness lists into design_dict: the list the request customized, else the
+    standard VALUES_STIFFENER_THICKNESS (which is also what the core uses for an empty customized list).
+    """
+    from osdag_core.design_type.plate_girder.core.plate_girder import VALUES_STIFFENER_THICKNESS
 
-    # Validate list keys (for Customized design type)
-    design_type = input_values.get("Total.Design_Type")
-    if design_type == "Customized":
-        # For Customized, we need overall depth and flange widths
-        if "Total.Depth" not in input_values:
-            raise MissingKeyError("Total.Depth")
-        if not isinstance(input_values.get("Total.Depth"), str) or not float_able(input_values.get("Total.Depth")):
-            raise InvalidInputTypeError("Total.Depth", "str where str can be converted to float")
-        
-        if "Topflange.Width" not in input_values:
-            raise MissingKeyError("Topflange.Width")
-        if not isinstance(input_values.get("Topflange.Width"), str) or not float_able(input_values.get("Topflange.Width")):
-            raise InvalidInputTypeError("Topflange.Width", "str where str can be converted to float")
-        
-        if "Bottomflange.Width" not in input_values:
-            raise MissingKeyError("Bottomflange.Width")
-        if not isinstance(input_values.get("Bottomflange.Width"), str) or not float_able(input_values.get("Bottomflange.Width")):
-            raise InvalidInputTypeError("Bottomflange.Width", "str where str can be converted to float")
+    for thickness_key, values_key, web_key in (
+        (KEY_IntermediateStiffener_thickness, KEY_IntermediateStiffener_thickness_val,
+         WEB_DESIGN_INTERMEDIATESTIFFENER_THICKNESS_VALUES),
+        (KEY_LongitudnalStiffener_thickness, KEY_LongitudnalStiffener_thickness_val,
+         WEB_DESIGN_LONGITUDNALSTIFFENER_THICKNESS_VALUES),
+    ):
+        custom = _customized_stiffener_list(design_dict.get(thickness_key), input_values.get(web_key))
+        design_dict[values_key] = custom or list(VALUES_STIFFENER_THICKNESS)
 
-    # Validate list types for thickness lists
-    list_keys = [
-        "Web.Thickness",
-        "TopFlange.Thickness",
-        "BottomFlange.Thickness",
-    ]
-    for key in list_keys:
-        value = input_values.get(key)
-        if not isinstance(value, list):
-            raise InvalidInputTypeError(key, "List[str]")
+
+# The core's set_input_values() takes the customized stiffener thickness lists from the class attributes
+# PlateGirderWelded.int_thicklist / long_thicklist, not from the design dictionary (they are what its desktop
+# popups write). Class attributes are shared by every request of the process, so a list is put there only
+# for the one set_input_values() call of a request, under a lock, and cleared again afterwards: a later
+# 'Customized' request without a list then gets the core's fallback (the standard list), never the list of
+# an earlier request.
+_STIFFENER_LISTS_LOCK = threading.RLock()
+
+
+def _customized_stiffener_list(mode: Any, custom_values: Any) -> List[str]:
+    """The customized thickness list of one request: its own list, or [] (the core then uses the standard list)."""
+    if mode != 'Customized' or not isinstance(custom_values, list):
+        return []
+    return [str(v) for v in custom_values]
+
+
+@contextmanager
+def _stiffener_lists_applied(int_list: List[str], long_list: List[str]):
+    """Hold the core's class-level customized lists for one request, and leave them empty afterwards."""
+    from osdag_core.design_type.plate_girder.core.plate_girder import PlateGirderWelded
+
+    with _STIFFENER_LISTS_LOCK:
+        PlateGirderWelded.int_thicklist = list(int_list)
+        PlateGirderWelded.long_thicklist = list(long_list)
+        try:
+            yield
+        finally:
+            PlateGirderWelded.int_thicklist = []
+            PlateGirderWelded.long_thicklist = []
+
+
+def set_input_values_for_request(module, design_dict: Dict[str, Any]) -> None:
+    """
+    module.set_input_values(design_dict) with the request's own customized stiffener lists.
+
+    design_dict[KEY_..._thickness_val] holds the lists create_from_input() and create_optimization_input()
+    derived from the request (the standard list unless the request customized them).
+    """
+    with _stiffener_lists_applied(
+        _customized_stiffener_list(design_dict.get(KEY_IntermediateStiffener_thickness), design_dict.get(KEY_IntermediateStiffener_thickness_val)),
+        _customized_stiffener_list(design_dict.get(KEY_LongitudnalStiffener_thickness), design_dict.get(KEY_LongitudnalStiffener_thickness_val)),
+    ):
+        module.set_input_values(design_dict)
 
 
 def create_module():
@@ -209,7 +169,7 @@ def create_from_input(input_values: Dict[str, Any]):
     
     # For Customized design: osdag_core calls float() on thickness keys → must be a scalar string.
     # For Optimized design: osdag_core expects a list → PSO picks from list of available thicknesses.
-    design_type = input_values.get('Total.Design_Type', 'Customized')
+    design_type = input_values.get(KEY_OVERALL_DEPTH_PG_TYPE, 'Customized')
 
     def _thickness_val(key, default='6'):
         val = input_values.get(key, [default])
@@ -221,37 +181,37 @@ def create_from_input(input_values: Dict[str, Any]):
             return val if isinstance(val, list) else [str(val)]
 
     design_dict = {
-        KEY_MODULE: input_values.get('Module', KEY_DISP_PLATE_GIRDER_WELDED),
-        KEY_MATERIAL: input_values.get('Material', 'E 250 (Fe 410 W)A'),
-        KEY_LENGTH: input_values.get('Member.Length', '5000'),
-        KEY_LOAD: input_values.get('Loading.Condition', ''),
-        KEY_SHEAR: input_values.get('Load.Shear', '0'),
-        KEY_MOMENT: input_values.get('Load.Moment', '0'),
+        KEY_MODULE: input_values.get(KEY_MODULE, KEY_DISP_PLATE_GIRDER_WELDED),
+        KEY_MATERIAL: input_values.get(KEY_MATERIAL, 'E 250 (Fe 410 W)A'),
+        KEY_LENGTH: input_values.get(KEY_LENGTH, '5000'),
+        KEY_LOAD: input_values.get(KEY_LOAD, ''),
+        KEY_SHEAR: input_values.get(KEY_SHEAR, '0'),
+        KEY_MOMENT: input_values.get(KEY_MOMENT, '0'),
         KEY_OVERALL_DEPTH_PG_TYPE: design_type,
-        KEY_WEB_THICKNESS_PG: _thickness_val('Web.Thickness'),
-        KEY_TOP_FLANGE_THICKNESS_PG: _thickness_val('TopFlange.Thickness'),
-        KEY_BOTTOM_FLANGE_THICKNESS_PG: _thickness_val('BottomFlange.Thickness'),
-        KEY_DESIGN_TYPE_FLEXURE: input_values.get('Design.Design_Type_Flexure', 'Major Laterally Supported'),
-        KEY_BENDING_MOMENT_SHAPE: input_values.get('Loading.Bending_Moment_Shape', ''),
-        KEY_TORSIONAL_RES: input_values.get('Design.Torsional_Restraint', 'No'),
-        KEY_WARPING_RES: input_values.get('Design.Warping_Restraint', 'Warping not restrained in both flanges'),
-        KEY_MAX_DEFL: input_values.get('Design.Max_Deflection', 'L/250'),
-        KEY_ALLOW_CLASS: input_values.get('Design.Allow_Class', 'Plastic'),
-        KEY_WEB_PHILOSOPHY: input_values.get('Design.Web_Philosophy', 'Thick Web'),
-        KEY_SUPPORT_WIDTH: input_values.get('Design.Support_Width', '100'),
-        KEY_IntermediateStiffener: input_values.get('Design.IntermediateStiffener', 'No'),
-        KEY_IntermediateStiffener_spacing: input_values.get('Design.IntermediateStiffener.Spacing', ''),
-        KEY_IntermediateStiffener_thickness: input_values.get('Design.IntermediateStiffener.Thickness', 'Standard'),
-        KEY_LongitudnalStiffener: input_values.get('Design.LongitudnalStiffener', 'No'),
-        KEY_LongitudnalStiffener_thickness: input_values.get('Design.LongitudnalStiffener.Thickness', 'Standard'),
+        KEY_WEB_THICKNESS_PG: _thickness_val(KEY_WEB_THICKNESS_PG),
+        KEY_TOP_FLANGE_THICKNESS_PG: _thickness_val(KEY_TOP_FLANGE_THICKNESS_PG),
+        KEY_BOTTOM_FLANGE_THICKNESS_PG: _thickness_val(KEY_BOTTOM_FLANGE_THICKNESS_PG),
+        KEY_DESIGN_TYPE_FLEXURE: input_values.get(KEY_DESIGN_TYPE_FLEXURE, 'Major Laterally Supported'),
+        KEY_BENDING_MOMENT_SHAPE: input_values.get(KEY_BENDING_MOMENT_SHAPE, ''),
+        KEY_TORSIONAL_RES: input_values.get(KEY_TORSIONAL_RES, 'No'),
+        KEY_WARPING_RES: input_values.get(KEY_WARPING_RES, 'Warping not restrained in both flanges'),
+        KEY_MAX_DEFL: input_values.get(KEY_MAX_DEFL, 'L/250'),
+        KEY_ALLOW_CLASS: input_values.get(KEY_ALLOW_CLASS, 'Plastic'),
+        KEY_WEB_PHILOSOPHY: input_values.get(KEY_WEB_PHILOSOPHY, 'Thick Web'),
+        KEY_SUPPORT_WIDTH: input_values.get(KEY_SUPPORT_WIDTH, '100'),
+        KEY_IntermediateStiffener: input_values.get(KEY_IntermediateStiffener, 'No'),
+        KEY_IntermediateStiffener_spacing: input_values.get(KEY_IntermediateStiffener_spacing, ''),
+        KEY_IntermediateStiffener_thickness: input_values.get(KEY_IntermediateStiffener_thickness, 'Standard'),
+        KEY_LongitudnalStiffener: input_values.get(KEY_LongitudnalStiffener, 'No'),
+        KEY_LongitudnalStiffener_thickness: input_values.get(KEY_LongitudnalStiffener_thickness, 'Standard'),
         # Additional design parameters
-        KEY_DESIGN_LOAD: input_values.get('Design.Load', 'Live load'),
-        KEY_MEMBER_OPTIONS: input_values.get('Member.Options', 'Simple Span'),
-        KEY_SUPPORTING_OPTIONS: input_values.get('Supporting.Options', 'NA'),
-        KEY_ShearBucklingOption: input_values.get('Design.ShearBucklingOption', 'Simple Post Critical'),
-        KEY_DP_DESIGN_METHOD: input_values.get('Design.Design_Method', 'Limit State Design'),
-        KEY_EFFECTIVE_AREA_PARA: input_values.get('Design.Effective_Area_Parameter', '1.0'),
-        KEY_LENGTH_OVERWRITE: input_values.get('Design.Length_Overwrite', 'NA'),
+        KEY_DESIGN_LOAD: input_values.get(KEY_DESIGN_LOAD, 'Live load'),
+        KEY_MEMBER_OPTIONS: input_values.get(KEY_MEMBER_OPTIONS, 'Simple Span'),
+        KEY_SUPPORTING_OPTIONS: input_values.get(KEY_SUPPORTING_OPTIONS, 'NA'),
+        KEY_ShearBucklingOption: input_values.get(KEY_ShearBucklingOption, 'Simple Post Critical'),
+        KEY_DP_DESIGN_METHOD: input_values.get(KEY_DP_DESIGN_METHOD, 'Limit State Design'),
+        KEY_EFFECTIVE_AREA_PARA: input_values.get(KEY_EFFECTIVE_AREA_PARA, '1.0'),
+        KEY_LENGTH_OVERWRITE: input_values.get(KEY_LENGTH_OVERWRITE, 'NA'),
     }
     
     # Handle symmetry (for both Customized and Optimized design types)
@@ -264,9 +224,9 @@ def create_from_input(input_values: Dict[str, Any]):
     # Add design type specific keys
     design_type = design_dict[KEY_OVERALL_DEPTH_PG_TYPE]
     if design_type == 'Customized':
-        design_dict[KEY_OVERALL_DEPTH_PG] = input_values.get('Total.Depth', '500')
-        design_dict[KEY_TOP_Bflange_PG] = input_values.get('Topflange.Width', '200')
-        design_dict[KEY_BOTTOM_Bflange_PG] = input_values.get('Bottomflange.Width', '200')
+        design_dict[KEY_OVERALL_DEPTH_PG] = input_values.get(KEY_OVERALL_DEPTH_PG, '500')
+        design_dict[KEY_TOP_Bflange_PG] = input_values.get(KEY_TOP_Bflange_PG, '200')
+        design_dict[KEY_BOTTOM_Bflange_PG] = input_values.get(KEY_BOTTOM_Bflange_PG, '200')
     elif design_type == 'Optimized':
         # For optimized, these are not required in set_input_values
         # but we'll set defaults to avoid errors
@@ -274,31 +234,12 @@ def create_from_input(input_values: Dict[str, Any]):
         design_dict[KEY_TOP_Bflange_PG] = '1'
         design_dict[KEY_BOTTOM_Bflange_PG] = '1'
     
-    from osdag_core.design_type.plate_girder.core.plate_girder import VALUES_STIFFENER_THICKNESS, PlateGirderWelded
-
-    # Intermediate stiffener: populate the class-level customized list if provided,
-    # matching set_input_values()'s handling of the "Customized" thickness option.
-    if design_dict[KEY_IntermediateStiffener_thickness] == 'Customized':
-        custom_values = input_values.get('Design.IntermediateStiffener.Thickness_Values', None)
-        if custom_values and isinstance(custom_values, list) and len(custom_values) > 0:
-            PlateGirderWelded.int_thicklist = [str(v) for v in custom_values]
-        design_dict[KEY_IntermediateStiffener_thickness_val] = PlateGirderWelded.int_thicklist
-    else:
-        design_dict[KEY_IntermediateStiffener_thickness_val] = VALUES_STIFFENER_THICKNESS
-
-    # Longitudinal stiffener: same customized-list handling as above.
-    if design_dict[KEY_LongitudnalStiffener_thickness] == 'Customized':
-        custom_values = input_values.get('Design.LongitudnalStiffener.Thickness_Values', None)
-        if custom_values and isinstance(custom_values, list) and len(custom_values) > 0:
-            PlateGirderWelded.long_thicklist = [str(v) for v in custom_values]
-        design_dict[KEY_LongitudnalStiffener_thickness_val] = PlateGirderWelded.long_thicklist
-    else:
-        design_dict[KEY_LongitudnalStiffener_thickness_val] = VALUES_STIFFENER_THICKNESS
+    _derive_stiffener_lists(design_dict, input_values)
 
     try:
         if module is None:
             raise RuntimeError('Module instance was not created')
-        module.set_input_values(design_dict)
+        set_input_values_for_request(module, design_dict)
     except Exception as e:
         traceback.print_exc()
         print('Error in set_input_values:', e)
@@ -329,8 +270,8 @@ def generate_output(input_values: Dict[str, Any]):
         raw_csv = build_raw_output_dict(raw_output, design_status)
 
         # Get design preferences for conditional outputs
-        web_philosophy = input_values.get('Design.Web_Philosophy', 'Thick Web without ITS')
-        support_type = input_values.get('Design.Design_Type_Flexure', 'Major Laterally Supported')
+        web_philosophy = input_values.get(KEY_WEB_PHILOSOPHY, 'Thick Web without ITS')
+        support_type = input_values.get(KEY_DESIGN_TYPE_FLEXURE, 'Major Laterally Supported')
         is_thick_web = 'Thick Web' in web_philosophy
         is_laterally_supported = 'Laterally Supported' in support_type
         
@@ -402,11 +343,9 @@ def get_optimization_bounds(input_values: Dict[str, Any]) -> Dict[str, tuple]:
     
     # Map frontend keys to backend variable names
     variable_mapping = {
-        'Total.Depth': 'D',
-        'Topflange.Width': 'bf_top',
-        'Bottomflange.Width': 'bf_bot',
-        'TopFlange.Width': 'bf_top',  # Alternative naming
-        'BottomFlange.Width': 'bf_bot',  # Alternative naming
+        KEY_OVERALL_DEPTH_PG: 'D',
+        KEY_TOP_Bflange_PG: 'bf_top',
+        KEY_BOTTOM_Bflange_PG: 'bf_bot',
     }
     
     for frontend_key, backend_var in variable_mapping.items():
@@ -456,42 +395,42 @@ def create_optimization_input(input_values: Dict[str, Any]) -> Dict[str, Any]:
         Design dictionary ready for PlateGirderWelded.optimized_method()
     """
     optimization_input = input_values.copy()
-    optimization_input["Total.Design_Type"] = "Optimized"
+    optimization_input[KEY_OVERALL_DEPTH_PG_TYPE] = "Optimized"
     
     # Use the same create_from_input logic but ensure Optimized flag is set
     # The design dictionary format is the same as normal design
     design_dict = {
-        KEY_MODULE: optimization_input.get('Module', KEY_DISP_PLATE_GIRDER_WELDED),
-        KEY_MATERIAL: optimization_input.get('Material', 'E 250 (Fe 410 W)A'),
-        KEY_LENGTH: optimization_input.get('Member.Length', '5000'),
-        KEY_LOAD: optimization_input.get('Loading.Condition', 'Normal'),
-        KEY_SHEAR: optimization_input.get('Load.Shear', '0'),
-        KEY_MOMENT: optimization_input.get('Load.Moment', '0'),
+        KEY_MODULE: optimization_input.get(KEY_MODULE, KEY_DISP_PLATE_GIRDER_WELDED),
+        KEY_MATERIAL: optimization_input.get(KEY_MATERIAL, 'E 250 (Fe 410 W)A'),
+        KEY_LENGTH: optimization_input.get(KEY_LENGTH, '5000'),
+        KEY_LOAD: optimization_input.get(KEY_LOAD, 'Normal'),
+        KEY_SHEAR: optimization_input.get(KEY_SHEAR, '0'),
+        KEY_MOMENT: optimization_input.get(KEY_MOMENT, '0'),
         KEY_OVERALL_DEPTH_PG_TYPE: 'Optimized',  # Force Optimized
-        KEY_WEB_THICKNESS_PG: optimization_input.get('Web.Thickness', ['6', '8', '10', '12', '16', '20', '25', '32', '40']),
-        KEY_TOP_FLANGE_THICKNESS_PG: optimization_input.get('TopFlange.Thickness', ['6', '8', '10', '12', '16', '20', '25', '32', '40']),
-        KEY_BOTTOM_FLANGE_THICKNESS_PG: optimization_input.get('BottomFlange.Thickness', ['6', '8', '10', '12', '16', '20', '25', '32', '40']),
-        KEY_DESIGN_TYPE_FLEXURE: optimization_input.get('Design.Design_Type_Flexure', 'Major Laterally Supported'),
-        KEY_BENDING_MOMENT_SHAPE: optimization_input.get('Loading.Bending_Moment_Shape', 'Uniform Loading with pinned-pinned support'),
-        KEY_TORSIONAL_RES: optimization_input.get('Design.Torsional_Restraint', 'Fully Restrained'),
-        KEY_WARPING_RES: optimization_input.get('Design.Warping_Restraint', 'Both flanges fully restrained'),
-        KEY_MAX_DEFL: optimization_input.get('Design.Max_Deflection', 'L/250'),
-        KEY_ALLOW_CLASS: optimization_input.get('Design.Allow_Class', 'Plastic'),
-        KEY_WEB_PHILOSOPHY: optimization_input.get('Design.Web_Philosophy', 'Thick Web without ITS'),
-        KEY_SUPPORT_WIDTH: optimization_input.get('Design.Support_Width', '100'),
-        KEY_IntermediateStiffener: optimization_input.get('Design.IntermediateStiffener', 'No'),
-        KEY_IntermediateStiffener_spacing: optimization_input.get('Design.IntermediateStiffener.Spacing', 'NA'),
-        KEY_IntermediateStiffener_thickness: optimization_input.get('Design.IntermediateStiffener.Thickness', 'Standard'),
-        KEY_LongitudnalStiffener: optimization_input.get('Design.LongitudnalStiffener', 'No'),
-        KEY_LongitudnalStiffener_thickness: optimization_input.get('Design.LongitudnalStiffener.Thickness', 'Standard'),
+        KEY_WEB_THICKNESS_PG: optimization_input.get(KEY_WEB_THICKNESS_PG, ['6', '8', '10', '12', '16', '20', '25', '32', '40']),
+        KEY_TOP_FLANGE_THICKNESS_PG: optimization_input.get(KEY_TOP_FLANGE_THICKNESS_PG, ['6', '8', '10', '12', '16', '20', '25', '32', '40']),
+        KEY_BOTTOM_FLANGE_THICKNESS_PG: optimization_input.get(KEY_BOTTOM_FLANGE_THICKNESS_PG, ['6', '8', '10', '12', '16', '20', '25', '32', '40']),
+        KEY_DESIGN_TYPE_FLEXURE: optimization_input.get(KEY_DESIGN_TYPE_FLEXURE, 'Major Laterally Supported'),
+        KEY_BENDING_MOMENT_SHAPE: optimization_input.get(KEY_BENDING_MOMENT_SHAPE, 'Uniform Loading with pinned-pinned support'),
+        KEY_TORSIONAL_RES: optimization_input.get(KEY_TORSIONAL_RES, 'Fully Restrained'),
+        KEY_WARPING_RES: optimization_input.get(KEY_WARPING_RES, 'Both flanges fully restrained'),
+        KEY_MAX_DEFL: optimization_input.get(KEY_MAX_DEFL, 'L/250'),
+        KEY_ALLOW_CLASS: optimization_input.get(KEY_ALLOW_CLASS, 'Plastic'),
+        KEY_WEB_PHILOSOPHY: optimization_input.get(KEY_WEB_PHILOSOPHY, 'Thick Web without ITS'),
+        KEY_SUPPORT_WIDTH: optimization_input.get(KEY_SUPPORT_WIDTH, '100'),
+        KEY_IntermediateStiffener: optimization_input.get(KEY_IntermediateStiffener, 'No'),
+        KEY_IntermediateStiffener_spacing: optimization_input.get(KEY_IntermediateStiffener_spacing, 'NA'),
+        KEY_IntermediateStiffener_thickness: optimization_input.get(KEY_IntermediateStiffener_thickness, 'Standard'),
+        KEY_LongitudnalStiffener: optimization_input.get(KEY_LongitudnalStiffener, 'No'),
+        KEY_LongitudnalStiffener_thickness: optimization_input.get(KEY_LongitudnalStiffener_thickness, 'Standard'),
         # Additional design parameters (matching create_from_input)
-        KEY_DESIGN_LOAD: optimization_input.get('Design.Load', 'Live load'),
-        KEY_MEMBER_OPTIONS: optimization_input.get('Member.Options', 'Simple Span'),
-        KEY_SUPPORTING_OPTIONS: optimization_input.get('Supporting.Options', 'NA'),
-        KEY_ShearBucklingOption: optimization_input.get('Design.ShearBucklingOption', 'Simple Post Critical'),
-        KEY_DP_DESIGN_METHOD: optimization_input.get('Design.Design_Method', 'Limit State Design'),
-        KEY_EFFECTIVE_AREA_PARA: optimization_input.get('Design.Effective_Area_Parameter', '1.0'),
-        KEY_LENGTH_OVERWRITE: optimization_input.get('Design.Length_Overwrite', 'NA'),
+        KEY_DESIGN_LOAD: optimization_input.get(KEY_DESIGN_LOAD, 'Live load'),
+        KEY_MEMBER_OPTIONS: optimization_input.get(KEY_MEMBER_OPTIONS, 'Simple Span'),
+        KEY_SUPPORTING_OPTIONS: optimization_input.get(KEY_SUPPORTING_OPTIONS, 'NA'),
+        KEY_ShearBucklingOption: optimization_input.get(KEY_ShearBucklingOption, 'Simple Post Critical'),
+        KEY_DP_DESIGN_METHOD: optimization_input.get(KEY_DP_DESIGN_METHOD, 'Limit State Design'),
+        KEY_EFFECTIVE_AREA_PARA: optimization_input.get(KEY_EFFECTIVE_AREA_PARA, '1.0'),
+        KEY_LENGTH_OVERWRITE: optimization_input.get(KEY_LENGTH_OVERWRITE, 'NA'),
     }
     
     # Handle symmetry (for optimization)
@@ -514,24 +453,8 @@ def create_optimization_input(input_values: Dict[str, Any]) -> Dict[str, Any]:
         VALUES_STIFFENER_THICKNESS = ['6', '8', '10', '12', '14', '16', '18', '20', 
                                       '22', '24', '26', '28', '30', '32', '36', '40']
      
-    from osdag_core.design_type.plate_girder.core.plate_girder import VALUES_STIFFENER_THICKNESS, PlateGirderWelded
-
     # Same customized-list handling as create_from_input(), sourced from optimization_input.
-    if design_dict[KEY_IntermediateStiffener_thickness] == 'Customized':
-        custom_values = optimization_input.get('Design.IntermediateStiffener.Thickness_Values', None)
-        if custom_values and isinstance(custom_values, list) and len(custom_values) > 0:
-            PlateGirderWelded.int_thicklist = [str(v) for v in custom_values]
-        design_dict[KEY_IntermediateStiffener_thickness_val] = PlateGirderWelded.int_thicklist
-    else:
-        design_dict[KEY_IntermediateStiffener_thickness_val] = VALUES_STIFFENER_THICKNESS
-
-    if design_dict[KEY_LongitudnalStiffener_thickness] == 'Customized':
-        custom_values = optimization_input.get('Design.LongitudnalStiffener.Thickness_Values', None)
-        if custom_values and isinstance(custom_values, list) and len(custom_values) > 0:
-            PlateGirderWelded.long_thicklist = [str(v) for v in custom_values]
-        design_dict[KEY_LongitudnalStiffener_thickness_val] = PlateGirderWelded.long_thicklist
-    else:
-        design_dict[KEY_LongitudnalStiffener_thickness_val] = VALUES_STIFFENER_THICKNESS
+    _derive_stiffener_lists(design_dict, optimization_input)
 
     return design_dict
 
@@ -575,8 +498,8 @@ def determine_optimization_flags(input_values: Dict[str, Any]) -> Tuple[bool, bo
         Tuple of (is_thick_web, is_symmetric) booleans
         
     is_thick_web:
-        - True if "Design.Web_Philosophy" == "Thick Web without ITS"
-        - False if "Design.Web_Philosophy" == "Thin Web with ITS"
+        - True if KEY_WEB_PHILOSOPHY == "Thick Web without ITS"
+        - False if KEY_WEB_PHILOSOPHY == "Thin Web with ITS"
         
     is_symmetric:
         - True if "Symmetry" == "Symmetrical" OR "Girder.Symmetry" == "Symmetric Girder"
@@ -584,7 +507,7 @@ def determine_optimization_flags(input_values: Dict[str, Any]) -> Tuple[bool, bo
         - Defaults to True (symmetric) if not specified
     """
     # Check web philosophy (can be in either format)
-    web_philosophy = input_values.get('Design.Web_Philosophy') or input_values.get(KEY_WEB_PHILOSOPHY, 'Thick Web without ITS')
+    web_philosophy = input_values.get(KEY_WEB_PHILOSOPHY) or input_values.get(KEY_WEB_PHILOSOPHY, 'Thick Web without ITS')
     is_thick_web = (web_philosophy == 'Thick Web without ITS')
     
     # Check symmetry (can be in either format)

@@ -1,6 +1,34 @@
 
 import { validateRequiredFields } from '../../shared/utils/validation';
-import { KEY_DISP_BB_EP_SPLICE } from "../../../constants/generated/coreKeys";
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from '../../shared/config/prefCoreKeys';
+import {
+  KEY_AXIAL,
+  KEY_CONN,
+  KEY_CONNECTOR_MATERIAL,
+  KEY_D,
+  KEY_DISP_BB_EP_SPLICE,
+  KEY_DISP_CONN,
+  KEY_DP_BOLT_HOLE_TYPE,
+  KEY_DP_BOLT_SLIP_FACTOR,
+  KEY_DP_BOLT_TYPE,
+  KEY_DP_DESIGN_METHOD,
+  KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
+  KEY_DP_DETAILING_EDGE_TYPE,
+  KEY_DP_DETAILING_GAP,
+  KEY_DP_WELD_FAB,
+  KEY_DP_WELD_MATERIAL_G_O,
+  KEY_ENDPLATE_TYPE,
+  KEY_GRD,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_MOMENT,
+  KEY_PLATETHK,
+  KEY_SHEAR,
+  KEY_SUPTDSEC,
+  KEY_SUPTDSEC_MATERIAL,
+  KEY_TYP,
+  KEY_WELD_TYPE,
+} from "../../../constants/generated/coreKeys";
 export const beamBeamEndPlateConfig = {
   sessionName: "Beam Beam End Plate Connection",
   designType: KEY_DISP_BB_EP_SPLICE,
@@ -8,29 +36,42 @@ export const beamBeamEndPlateConfig = {
   cadOptions: ["Model", "Beam", "EndPlate"],
   
   defaultInputs: {
-    bolt_hole_type: "Standard",
     bolt_diameter: [],
     bolt_grade: [],
-    bolt_slip_factor: "0.3",
-    bolt_tension_type: "Non pre-tensioned",
     bolt_type: "Bearing Bolt",
     connectivity: "Coplanar Tension-Compression Flange",
     plate_thickness: [],
-    connector_material: "E 250 (Fe 410 W)A",
-    design_method: "Limit State Design",
-    detailing_corr_status: "No",
-    detailing_edge_type: "Sheared or hand flame cut",
-    detailing_gap: "0",
     load_axial: "100",
     load_moment: "100",
     load_shear: "100",
     material: "E 250 (Fe 410 W)A",
     supported_designation: "WPB 900 X 300 X 291.46",
-    supported_material: "E 250 (Fe 410 W)A",
     module: KEY_DISP_BB_EP_SPLICE,
-    weld_fab: "Shop Weld",
-    weld_material_grade: "410",
     weld_type: "Groove Weld",
+  },
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    module: KEY_MODULE,
+    // Sent twice: as Connectivity and under the display label "Connectivity *".
+    connectivity: [KEY_CONN, KEY_DISP_CONN],
+    bolt_diameter: KEY_D,
+    bolt_grade: KEY_GRD,
+    bolt_type: KEY_TYP,
+    plate_thickness: KEY_PLATETHK,
+    load_axial: KEY_AXIAL,
+    load_moment: KEY_MOMENT,
+    load_shear: KEY_SHEAR,
+    weld_type: KEY_WELD_TYPE,
+    // The end plate type is an option list read from extraState.selectedOption, not from inputs.
+    endPlateType: KEY_ENDPLATE_TYPE,
+    supported_designation: KEY_SUPTDSEC,
+    // The dock material is Material. The Beam Section tab of Additional Inputs (supported_material) is the
+    // supported section's material and the Connector tab (connector_material) is Connector.Material; both are
+    // the spread's one-to-one rows, which default to the dock material.
   },
 
   modalConfig: [
@@ -65,32 +106,32 @@ export const beamBeamEndPlateConfig = {
     };
 
     return {
-      "Bolt.Bolt_Hole_Type": inputs.bolt_hole_type,
-      "Bolt.Diameter": allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
-      "Bolt.Grade": allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
-      "Bolt.Slip_Factor": inputs.bolt_slip_factor,
-      "Bolt.TensionType": inputs.bolt_tension_type,
-      "Bolt.Type": inputs.bolt_type.replaceAll("_", " "),
+      [KEY_DP_BOLT_HOLE_TYPE]: inputs.bolt_hole_type,
+      [KEY_D]: allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
+      [KEY_GRD]: allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
+      [KEY_DP_BOLT_SLIP_FACTOR]: inputs.bolt_slip_factor,
+      [KEY_DP_BOLT_TYPE]: inputs.bolt_tension_type,
+      [KEY_TYP]: inputs.bolt_type.replaceAll("_", " "),
       "Connectivity *": inputs.connectivity,
-      "Connectivity": inputs.connectivity,
-      EndPlateType: conn_map[extraData?.selectedOption] || "Flushed - Reversible Moment",
-      "Connector.Plate.Thickness_List": allSelected.plate_thickness 
+      [KEY_CONN]: inputs.connectivity,
+      [KEY_ENDPLATE_TYPE]: conn_map[extraData?.selectedOption] || "Flushed - Reversible Moment",
+      [KEY_PLATETHK]: allSelected.plate_thickness 
         ? lists.thicknessList : inputs.plate_thickness,
-      "Connector.Material": inputs.supported_material,
-      "Design.Design_Method": inputs.design_method,
-      "Detailing.Corrosive_Influences": inputs.detailing_corr_status,
-      "Detailing.Edge_type": inputs.detailing_edge_type,
-      "Detailing.Gap": inputs.detailing_gap,
-      "Load.Axial": inputs.load_axial || "0",
-      "Load.Moment": inputs.load_moment || "",
-      "Load.Shear": inputs.load_shear || "",
-      Material: inputs.material,
-      "Member.Supported_Section.Designation": inputs.supported_designation,
-      "Member.Supported_Section.Material": inputs.supported_material,
-      "Weld.Fab": inputs.weld_fab,
-      "Weld.Material_Grade_OverWrite": inputs.weld_material_grade,
-      "Weld.Type": inputs.weld_type,
-    Module: KEY_DISP_BB_EP_SPLICE,
+      [KEY_CONNECTOR_MATERIAL]: inputs.connector_material,
+      [KEY_DP_DESIGN_METHOD]: inputs.design_method,
+      [KEY_DP_DETAILING_CORROSIVE_INFLUENCES]: inputs.detailing_corr_status,
+      [KEY_DP_DETAILING_EDGE_TYPE]: inputs.detailing_edge_type,
+      [KEY_DP_DETAILING_GAP]: inputs.detailing_gap,
+      [KEY_AXIAL]: inputs.load_axial || "0",
+      [KEY_MOMENT]: inputs.load_moment || "",
+      [KEY_SHEAR]: inputs.load_shear || "",
+      [KEY_MATERIAL]: inputs.material,
+      [KEY_SUPTDSEC]: inputs.supported_designation,
+      [KEY_SUPTDSEC_MATERIAL]: inputs.supported_material,
+      [KEY_DP_WELD_FAB]: inputs.weld_fab,
+      [KEY_DP_WELD_MATERIAL_G_O]: inputs.weld_material_grade,
+      [KEY_WELD_TYPE]: inputs.weld_type,
+    [KEY_MODULE]: KEY_DISP_BB_EP_SPLICE,
     };
   },
 
@@ -130,15 +171,6 @@ export const beamBeamEndPlateConfig = {
           label: "Material",
           type: "select",
           options: "materialList",
-          onChange: (value, inputs, setInputs, materialList) => {
-            const material = materialList.find(item => item.id === value);
-            setInputs({
-              ...inputs,
-              material: material.Grade,
-              connector_material: material.Grade,
-              supported_material: material.Grade,
-            });
-          }
         }
       ]
     },

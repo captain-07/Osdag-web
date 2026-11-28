@@ -17,36 +17,34 @@ MODULES_DIR = BACKEND_DIR / "apps" / "modules"
 CORE_VALUES = {v for k, v in vars(Common).items() if not k.startswith("_") and isinstance(v, str)}
 
 # Adapters whose required-keys function is not called get_required_keys.
-REQUIRED_KEYS_FUNCTION = {
-    "shear_connection__cleat_angle": "get_required_keys_cleat_angle",
-    "shear_connection__seated_angle": "get_required_keys_seated_angle",
-}
+REQUIRED_KEYS_FUNCTION = {}
 
-# adapter slug -> {required key: why it is not a Common.py value}
-KNOWN_EXCEPTIONS = {
-    "compression_member__struts_bolted": {
-        "Member.End_1": "web request name; the adapter copies it to the core key End_1",
-        "Member.End_2": "web request name; the adapter copies it to the core key End_2",
-    },
-    "compression_member__struts_welded": {
-        "Member.End_1": "web request name; the adapter copies it to the core key End_1",
-        "Member.End_2": "web request name; the adapter copies it to the core key End_2",
-    },
-    "flexure_member__plate_girder": {
-        "Design.Allow_Class": "web request name; the adapter maps it to KEY_ALLOW_CLASS",
-        "Design.Design_Type_Flexure": "web request name; the adapter maps it to KEY_DESIGN_TYPE_FLEXURE",
-        "Design.IntermediateStiffener": "web request name; the adapter maps it to KEY_IntermediateStiffener",
-        "Design.IntermediateStiffener.Spacing": "web request name; the adapter maps it to KEY_IntermediateStiffener_spacing",
-        "Design.IntermediateStiffener.Thickness": "web request name; the adapter maps it to KEY_IntermediateStiffener_thickness",
-        "Design.LongitudnalStiffener": "web request name; the adapter maps it to KEY_LongitudnalStiffener",
-        "Design.LongitudnalStiffener.Thickness": "web request name; the adapter maps it to KEY_LongitudnalStiffener_thickness",
-        "Design.Max_Deflection": "web request name; the adapter maps it to KEY_MAX_DEFL",
-        "Design.Support_Width": "web request name; the adapter maps it to KEY_SUPPORT_WIDTH",
-        "Design.Torsional_Restraint": "web request name; the adapter maps it to KEY_TORSIONAL_RES",
-        "Design.Warping_Restraint": "web request name; the adapter maps it to KEY_WARPING_RES",
-        "Design.Web_Philosophy": "web request name; the adapter maps it to KEY_WEB_PHILOSOPHY",
-        "Loading.Bending_Moment_Shape": "web request name; the adapter maps it to KEY_BENDING_MOMENT_SHAPE",
-    },
+# Adapters that validate with a Pydantic model: the model's name in the adapter.
+SCHEMA_MODELS = {
+    "tension_member__bolted": "BoltedTensionInput",
+    "tension_member__welded": "WeldedTensionInput",
+    "shear_connection__fin_plate": "FinPlateInput",
+    "shear_connection__header_plate": "HeaderPlateInput",
+    "shear_connection__cleat_angle": "CleatAngleInput",
+    "shear_connection__seated_angle": "SeatedAngleInput",
+    "compression_member__struts_bolted": "BoltedStrutInput",
+    "compression_member__struts_welded": "WeldedStrutInput",
+    "compression_member__axially_loaded_column": "AxiallyLoadedColumnInput",
+    "simple_connection__butt_joint_bolted": "ButtJointBoltedInput",
+    "simple_connection__butt_joint_welded": "ButtJointWeldedInput",
+    "simple_connection__lap_joint_bolted": "LapJointBoltedInput",
+    "simple_connection__lap_joint_welded": "LapJointWeldedInput",
+    "moment_connection__beam_beam_cover_plate_bolted": "BeamBeamCoverPlateBoltedInput",
+    "moment_connection__beam_beam_cover_plate_welded": "BeamBeamCoverPlateWeldedInput",
+    "moment_connection__beam_beam_end_plate": "BeamBeamEndPlateInput",
+    "moment_connection__beam_column_end_plate": "BeamColumnEndPlateInput",
+    "moment_connection__column_column_cover_plate_bolted": "ColumnColumnCoverPlateBoltedInput",
+    "moment_connection__column_column_cover_plate_welded": "ColumnColumnCoverPlateWeldedInput",
+    "moment_connection__column_column_end_plate": "ColumnColumnEndPlateInput",
+    "base_plate": "BasePlateInput",
+    "flexure_member__simply_supported_beam": "SimplySupportedBeamInput",
+    "flexure_member__on_cantilever": "OnCantileverInput",
+    "flexure_member__plate_girder": "PlateGirderInput",
 }
 
 
@@ -72,18 +70,13 @@ def test_core_constants_were_collected():
     assert len(CORE_VALUES) > 1000
 
 
-def test_exceptions_name_real_adapters():
-    assert set(KNOWN_EXCEPTIONS) <= set(ADAPTER_SLUGS)
-
-
 @pytest.mark.parametrize("slug", ADAPTER_SLUGS)
 def test_required_keys_are_core_keys(slug):
     adapter = importlib.import_module(adapter_import_path(slug))
-    required = getattr(adapter, REQUIRED_KEYS_FUNCTION.get(slug, "get_required_keys"))()
-    allowed = KNOWN_EXCEPTIONS.get(slug, {})
+    if slug in SCHEMA_MODELS:
+        required = getattr(adapter, SCHEMA_MODELS[slug]).required_keys()
+    else:
+        required = getattr(adapter, REQUIRED_KEYS_FUNCTION.get(slug, "get_required_keys"))()
 
-    missing = sorted(k for k in required if k not in CORE_VALUES and k not in allowed)
+    missing = sorted(k for k in required if k not in CORE_VALUES)
     assert not missing, f"{slug}: required keys that are not Common.py values: {missing}"
-
-    stale = sorted(k for k in allowed if k in CORE_VALUES or k not in required)
-    assert not stale, f"{slug}: remove from KNOWN_EXCEPTIONS (now core keys or no longer required): {stale}"

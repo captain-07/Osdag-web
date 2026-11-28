@@ -6,7 +6,7 @@ Osdag-Web maintains full cross-compatibility with the Osdag desktop application 
 
 ## 5.1 The OSI Format Anatomy
 
-An `.osi` file is a serialized state payload containing all user-entered inputs and preferences. The backend utility [osi_files.py](../backend/apps/core/utils/osi_files.py) processes this in two formats:
+An `.osi` file is the **design dictionary**: a flat `{ core key: value }` object holding the module's inputs and the Additional Inputs, keyed by the desktop's own keys (`Bolt.Diameter`, `Detailing.Gap`, `Module`, ...). It has no `Pref.` prefix, no `{dock, pref}` split and no web field names. The same dictionary is what a design request carries (`buildSubmissionParams`, with the "All" lists expanded) and what a saved project stores in `inputs_json` (chapter 4), so a project downloads as a `.osi` file without translation. The frontend builds it in [osiSave.js](../frontend/src/modules/shared/utils/osiSave.js) (`toDesignDictionary`) and reads it back with `fromDesignDictionary` (section 5.4). The backend utility [osi_files.py](../backend/apps/core/utils/osi_files.py) reads two formats and writes one:
 
 ### 1. The Desktop Dotted Flat Format (YAML-like)
 The desktop Osdag application saves project inputs in a flat, dotted namespace format. This is the active, native file format used by the Osdag desktop application (not a legacy or deprecated format). Dictionaries are serialized into plain-text lines separated by colons, and lists are formatted with leading hyphens:
@@ -23,25 +23,17 @@ Module: Fin Plate Connection
 * Keys stay flat and dotted. Every value stays a string (`No`, `08` and `1.0` are not converted to a bool or number); lists are lists of strings; an empty value becomes an empty list.
 * Text that is not a mapping, or a file without a `Module:` line, is rejected.
 
-### 2. The Modern Nested Format (JSON)
-For complex web configurations (including split input docks and design preference overrides), Osdag-Web also parses and serializes payloads as standard JSON:
+### 2. The JSON Envelope (read only)
+`parse_osi` also reads a JSON file with a `version`, `name`, `module_id` and a flat `inputs` object of core keys. The web no longer writes it; every export is the flat YAML above.
 ```json
 {
   "version": "1.0",
   "name": "Fin Plate Join",
   "module_id": "Fin Plate Connection",
   "inputs": {
-    "dock": {
-      "bolt_type": "Bearing Bolt",
-      "bolt_diameter": ["20"]
-    },
-    "pref": {
-      "detailing_gap": "10",
-      "supporting_member_fy": "250"
-    }
-  },
-  "meta": {
-    "saved_at": "2026-06-13T12:00:00Z"
+    "Bolt.Type": "Bearing Bolt",
+    "Bolt.Diameter": ["20"],
+    "Detailing.Gap": "10"
   }
 }
 ```
@@ -50,7 +42,9 @@ For complex web configurations (including split input docks and design preferenc
 
 ## 5.2 Exporting OSI Files
 
-The export endpoint [SaveOsiFromInputs](../backend/apps/core/api/projects/osi_api.py) processes client export requests:
+The export endpoint [SaveOsiFromInputs](../backend/apps/core/api/projects/osi_api.py) processes client export requests. The request carries the design dictionary and the writer (`osi_files._to_flat_yaml`) dumps it as flat YAML as it is: keys sorted, every value a string or a list of strings (a number is written as its string), lists written in full (no anchors). The only entry it touches is `Module`: it is filled from the module id when missing, and the header plate module is written under the desktop's name `End Plate Connection`. The file is readable by the desktop (`parse_osi` of the export gives the same dictionary back; `test_osi_export.py` checks it for the 66 desktop examples).
+
+The Database menu's "Download Inputs CSV" (human-readable, label and value per dock field) takes each value from the same dictionary (`inputsAsRequested` in [groupedCsvExport.js](../frontend/src/modules/shared/utils/groupedCsvExport.js) calls `toDesignDictionary`), so a field the form holds as a typed value shows that value and an "All" selection shows the list the design request sends, exactly as the `.osi` file holds them. Every CSV the app downloads (inputs, outputs, raw outputs) writes its cells through one helper, `escapeCsvCell` in [csvUtils.js](../frontend/src/utils/csvUtils.js): a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading single quote so a spreadsheet does not read it as a formula (the sections XLSX export does the same), while numbers and plain numeric strings such as `-12.5` are written unchanged.
 
 ### Guest Users (Base64 Inline Stream)
 Since guest users have no cloud database storage permissions:
@@ -75,7 +69,7 @@ When a user imports an `.osi` file via the UI:
 1. The frontend posts the file to the `/api/open-osi/` endpoint.
 2. The [OpenOsiUpload](../backend/apps/core/api/projects/osi_api.py) view intercepts the stream and reads it into memory.
 3. The parser detects if the file starts with a JSON brace (`{`) or a YAML dotted structure.
-4. It parses the file and returns `{ dock, pref, flat }`: `flat` holds the keys exactly as written in the file, `dock` and `pref` are a module-independent translation of them (section 5.4).
+4. It parses the file and returns `inputs`: the file's design dictionary, keys and values exactly as written (core keys such as `Bolt.Diameter`). The backend does not translate them; the frontend reads them with the module's declared `coreKeys` (section 5.4).
 
 ### 2. Module Routing
 The parsed response carries the module name from the file's `Module:` line (`module_id`). A module's id is its desktop module name (`KEY_DISP_*` in `osdag_core/Common.py`), so the frontend resolves it directly with `findModule` from [registry.js](../frontend/src/modules/registry.js) and navigates to that module's `path`. A name that matches no registry entry is rejected as an unsupported module.
@@ -90,8 +84,8 @@ Desktop compatibility notes:
 
 Because the Python desktop engine uses dotted PascalCase parameters (e.g. `Bolt.TensionType`, `Detailing.Gap`) while Osdag-Web uses snake_case keys (e.g. `bolt_tension_type`, `detailing_gap`), the frontend translates these configurations during import:
 
-1. **`normalizeOsiPayload`:** Translates the file's keys (`flat`) into the web form keys of the active module. [osiMapperTracer.js](../frontend/src/modules/shared/utils/osiMapperTracer.js) finds the mapping by running the module's `buildSubmissionParams` on sentinel values, so one `.osi` key can feed several fields (for example `Member.Supported_Section.Designation` fills `beam_section` and `secondary_beam`). A module config can add `osiKeyAliases` for keys the desktop writes under a different name than the web sends (the base plate config maps `Load.Axial_Compression` and `Anchor Bolt.OCF/ICF.*`). When several keys share one field the more specific key wins (`Material`, then `Connector.Material`, then the member and section materials). Desktop output-panel state (`out_titles_status`, `Label_*`) is ignored.
-2. **`loadStateFromOsi`:** An observer utility in [osiLoader.js](../frontend/src/modules/shared/utils/osiLoader.js) that hydrates the React states with the normalized payload.
+1. **`fromDesignDictionary`:** [designDictionary.js](../frontend/src/modules/shared/utils/designDictionary.js) reads the design dictionary with the module config's declared `coreKeys` (field to core key or keys, see [CORE_KEYS_README.md](../frontend/src/modules/shared/config/CORE_KEYS_README.md)) backwards: a core key fills every field that declares it, so one `.osi` key can feed several fields (for example `Member.Supported_Section.Designation` fills `beam_section` and `secondary_beam`). A field declares each key the desktop can write it under, not only the one the web sends (the base plate config declares `Load.Axial_Compression` next to `Load.Axial`). Keys no field declares (desktop output-panel state such as `out_titles_status` and `Label_*`, keys of other modules) are dropped, and so are keys a config lists in `computedCoreKeys`. When several keys share one field the more specific key wins (`Material`, then `Connector.Material`, then the member and section materials). The Additional Inputs (bolt hole type, detailing gap, weld fabrication, ...) are core keys like the rest: each module declares them for their fields, so they load into the form like any other value, and the design request reads them the same way as it reads an override. A list equal to the full option list of the field is read as "All" (an option the file repeats does not matter). Most option lists are held by the module data (`INPUT_KEY_TO_LIST`); the section designation of the tension, strut, column and beam modules depends on the section profile, so its list is the field's own `getDynamicDataSource`, read with the profile the file just set. The file is read once the module's option lists have loaded (the homepage "Open" prefill in `useModuleForm` and the project load in `useProjectLoader` wait for `loadingOptions` to be false), otherwise every selection would read as "Customized".
+2. **`loadStateFromOsi`:** An observer utility in [osiLoader.js](../frontend/src/modules/shared/utils/osiLoader.js) that hydrates the React states with the result. It takes a design dictionary only: the parsed `.osi` file and a saved project's `inputs_json` go through the same function.
    * Restores input form states (`setInputs`).
    * Configures customized selections (`setSelectionStates` and `setSelectedItems`).
    * Recovers design preference overrides (`setDesignPrefOverrides`).
@@ -104,21 +98,15 @@ The web forms use the desktop connectivity names throughout (`CONN_CFBW` = `Colu
 
 ### Desktop keys the web has no field for
 
-The desktop saves design preferences the web forms do not expose; they are loaded under cleaned-up key names and not sent: `Bolt.Material_Grade_OverWrite`, and for the base plate `Base_Plate.*`, `Stiffener_Key.*`, `Member.Fu/Fy/Material` and `DesignPreferences.*`. Where the desktop keeps separate materials (`Material`, `Connector.Material`, `Member.*.Material`) and the web has one field, the member or section material is kept.
+The desktop saves design preferences the web forms do not expose: `Bolt.Material_Grade_OverWrite`, and for the base plate `Base_Plate.*`, `Stiffener_Key.*`, `Member.Fu/Fy/Material` and `DesignPreferences.*`. `fromDesignDictionary` drops them (the desktop would keep them as design preferences, which is not done yet), so a desktop file opened and saved again on the web loses them; `osiRoundTrip.test.js` pins the keys each of the 64 examples loses, adds or changes. The base plate's Additional Inputs are declared for its fields but its builder never sends them, so they are lost too. Where the desktop keeps separate materials (`Material`, `Connector.Material`, `Member.*.Material`) and the web has one field, the member or section material is kept.
 
 ---
 
-## 5.5 Project-to-OSI Exporter Converter
+## 5.5 Project-to-OSI Export
 
-When downloading an existing project, the backend merges the nested states into a flat desktop-compatible dictionary inside `ProjectOsiDownload`:
-1. It extracts `dock` (inputs) and `pref` (preferences).
-2. It flattens all `pref` overrides by prefixing their keys with `Pref.`:
-   ```python
-   combined = {**dock}
-   for k, v in pref.items():
-       combined[f"Pref.{k}"] = v
-   ```
-3. It serializes the combined dictionary into a standard flat `.osi` file format. This allows web projects to be downloaded and imported directly back into the Osdag Desktop application seamlessly.
+A project's `inputs_json` is the design dictionary, so `ProjectOsiDownload` has nothing to translate: it passes the stored dictionary to the same writer as `SaveOsiFromInputs` and streams the YAML. `build_osi_payload` only checks the name, the module id and that the inputs are an object. Both the old key tables (`FIELD_TO_OSI_KEY`, `flatten_and_translate_keys`) and the `Pref.` prefix are gone.
+
+Projects saved before this change stored form state (`{ dock, pref }` keyed by web field names). They cannot be read any more: migration `0018_clear_field_state_project_inputs` sets their `inputs_json` to null (the project row, name and module stay; the next design run saves the dictionary).
 
 ---
 
@@ -133,7 +121,7 @@ When a user uploads a `.osi` file using the **Load Input** option:
 
 ### 2. Frontend Configuration Normalizer & Hydrator (Frontend)
 Once the backend returns the parsed dictionary:
-* **Client-Side Key Resolution:** The frontend uses module-specific configurations (like the `*Config.js` files and `osiNormalizer.js`) to translate the parsed keys (e.g. mapping desktop dotted PascalCase parameters from the backend into snake_case) and map standard dropdown inputs.
+* **Client-Side Key Resolution:** The frontend uses each module's declared `coreKeys` (in the `*Config.js` files, read by `designDictionary.js`) to map the parsed core keys onto the form fields and normalise standard dropdown inputs.
 * This separates concerns: the backend performs raw file format deserialization, while the frontend handles visual form binding, default values, and interface state hydration.
 
 ---
@@ -144,8 +132,8 @@ Osdag-Web ensures full bidirectional compatibility for three main round-trip exc
 
 | Scenario | Export Source | Import Target | Processing & Formatting |
 | :--- | :--- | :--- | :--- |
-| **Web-to-Desktop** | Osdag-Web | Osdag Desktop | The web app exports files using backend-assisted serialization (`SaveOsiFromInputs`). Overrides are prefixed with `Pref.` and flattened to compile with the native desktop dotted flat format. The Osdag Desktop application reads the generated file directly. |
-| **Desktop-to-Web** | Osdag Desktop | Osdag-Web | Osdag Desktop saves files in the native flat format. When uploaded to Osdag-Web, the backend parses the YAML-like structure into JSON statelessly (`OpenOsiUpload`). The React frontend normalizes PascalCase keys to snake_case using `normalizeOsiPayload` and hydrates forms. |
+| **Web-to-Desktop** | Osdag-Web | Osdag Desktop | The web app exports the design dictionary through the backend writer (`SaveOsiFromInputs`, `ProjectOsiDownload`) as the desktop's flat dotted YAML, keys unchanged. The Osdag Desktop application reads the generated file directly. |
+| **Desktop-to-Web** | Osdag Desktop | Osdag-Web | Osdag Desktop saves files in the native flat format. When uploaded to Osdag-Web, the backend parses the YAML-like structure into JSON statelessly (`OpenOsiUpload`). The React frontend reads the core keys into the form fields with the module's declared `coreKeys` (`fromDesignDictionary`) and hydrates forms. |
 | **Web-to-Web** | Osdag-Web | Osdag-Web (later) | Users can export their design configuration from the web, and re-import it later to restore all inputs and design preferences. Hydration restores exact form values, customized selections (such as specific multi-select dropdown values), and preference overrides. |
 
 Since the serialization and parsing logic is centralized in the Python backend, we guarantee that the same formatting rules and engineering dictionary mappings apply across both Desktop and Web, eliminating validation drift.
@@ -159,8 +147,8 @@ Since the serialization and parsing logic is centralized in the Python backend, 
 * **Resolution:** Refactored `SaveOsiFromInputs` to always stream the generated OSI file directly inline in the HTTP response using Base64 encoding. This completely bypasses saving files to disk or database records for simple exports.
 
 ### 2. Download OSI in Project / Dashboard List Page (Key Flattening Drift) (Resolved)
-* **The Problem:** When downloading an existing project as an `.osi` file from the dashboard, the backend endpoint `ProjectOsiDownload` reads the stored nested JSON, flattens it by prefixing overrides with `Pref.`, and streams the flat text file. This flattening logic was duplicated separately in Python, leading to a sync drift risk.
-* **Resolution:** Centralized the key translation mappings (`baseline_aliases` and their reverse mapping) in `osi_files.py`. Refactored `build_osi_payload` to automatically flatten and translate the input keys on the backend before serialization, ensuring that any download from `ProjectOsiDownload` or `SaveOsiFromInputs` outputs consistent, Osdag-desktop-compatible flat files.
+* **The Problem:** When downloading an existing project as an `.osi` file from the dashboard, the backend endpoint `ProjectOsiDownload` read the stored nested form state (`{ dock, pref }`, web field names), translated the field names with a key table and prefixed the overrides with `Pref.`. The table drifted from the frontend and the file was not what the desktop writes.
+* **Resolution:** A project stores the design dictionary, so the download writes it as it is. `FIELD_TO_OSI_KEY`, `flatten_and_translate_keys` and the `Pref.` prefix were deleted; `test_osi_export.py` checks that an export parses back to the same dictionary.
 
 ### 3. Import OSI from Homepage / Dashboard (Inconsistent Parsing Engine) (Resolved)
 * **The Problem:** The homepage import flow (in `Header.jsx`) parsed the `.osi` file using client-side JavaScript (`yaml-js`), which could fail or diverge from Python's parsing behaviors on complex YAML flat structures.
@@ -168,5 +156,5 @@ Since the serialization and parsing logic is centralized in the Python backend, 
 
 ### 4. Import OSI in Module Page (Key Mapping & Translation Drift) (Resolved)
 * **The Problem:** The module-level import uploaded the file to the stateless parser and received raw dotted PascalCase engineering keys, leaving the translation mapping logic to be hardcoded client-side in the frontend normalizers.
-* **Resolution:** Moved key normalization and translation mapping dictionary to the backend engine inside `osi_files.py`. The `parse_osi` utility returns a translated `{ dock, pref }` dictionary inside `inputs`, together with the file's own keys (`flat`). The module-independent `dock` translation cannot know each module's form fields, so the frontend maps `flat` with the module's own config (section 5.4) and uses `dock`/`pref` only for payloads that have no `flat`, such as saved projects.
+* **Resolution:** Moved parsing to the backend engine inside `osi_files.py`. The `parse_osi` utility returns the file's design dictionary as written. A backend translation cannot know each module's form fields, so the frontend maps it with the module's declared `coreKeys` (section 5.4); saved projects store the same dictionary and are read the same way.
 

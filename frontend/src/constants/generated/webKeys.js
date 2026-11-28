@@ -1,0 +1,47 @@
+// Generated from backend/apps/core/web_keys.py by scripts/gen_core_keys.py.
+// Do not edit by hand; run `python scripts/gen_core_keys.py` to regenerate.
+
+export const WEB_BEAM_DEPTH = "Beam.Depth";
+export const WEB_BEAM_FLANGETHICKNESS = "Beam.FlangeThickness";
+export const WEB_BEAM_WEBTHICKNESS = "Beam.WebThickness";
+export const WEB_BOLT_COLUMNS_PROVIDED = "Bolt.Columns_Provided";
+export const WEB_BOLT_CONNECTION_LENGTH = "Bolt.Connection_Length";
+export const WEB_BOLT_DIAMETER_PROVIDED = "Bolt.Diameter_Provided";
+export const WEB_BOLT_ROWS_PROVIDED = "Bolt.Rows_Provided";
+export const WEB_BOLT_TOTAL_NUMBER = "Bolt.Total_Number";
+export const WEB_BOTTOMFLANGE_WIDTH_INC = "Bottomflange.Width_inc";
+export const WEB_BOTTOMFLANGE_WIDTH_LB = "Bottomflange.Width_lb";
+export const WEB_BOTTOMFLANGE_WIDTH_UB = "Bottomflange.Width_ub";
+export const WEB_COLUMNENDPLATE_FLANGETHICKNESS = "ColumnEndPlate.FlangeThickness";
+export const WEB_COLUMNENDPLATE_MIDPITCH = "ColumnEndPlate.MidPitch";
+export const WEB_COLUMNENDPLATE_PITCH = "ColumnEndPlate.Pitch";
+export const WEB_COLUMNENDPLATE_WEBTHICKNESS = "ColumnEndPlate.WebThickness";
+export const WEB_COLUMN_DEPTH = "Column.Depth";
+export const WEB_COLUMN_TF = "Column.Tf";
+export const WEB_COLUMN_TW = "Column.Tw";
+export const WEB_COLUMN_WIDTH = "Column.Width";
+export const WEB_DESIGN_INTERMEDIATESTIFFENER_THICKNESS_VALUES = "Design.IntermediateStiffener.Thickness_Values";
+export const WEB_DESIGN_LONGITUDNALSTIFFENER_THICKNESS_VALUES = "Design.LongitudnalStiffener.Thickness_Values";
+export const WEB_DETAILING_MIDDLEBOLTS = "Detailing.MiddleBolts";
+export const WEB_ENDPLATE_SUPPORTEDBLOCKSHEARAXIAL = "EndPlate.SupportedBlockShearAxial";
+export const WEB_ENDPLATE_SUPPORTEDSHEARALLOWABLE = "EndPlate.SupportedShearAllowable";
+export const WEB_ENDPLATE_SUPPORTEDSHEARYIELD = "EndPlate.SupportedShearYield";
+export const WEB_ENDPLATE_SUPPORTINGTENSIONYIELD = "EndPlate.SupportingTensionYield";
+export const WEB_FLANGE_WELD_REDUCTION = "Flange_Weld.Reduction";
+export const WEB_FLANGE_WELD_STRENGTH_RED = "Flange_Weld.Strength_red";
+export const WEB_IS_LEG_LOADED = "is_leg_loaded";
+export const WEB_MEMBER_DEPTH = "Member.Depth";
+export const WEB_OSDAGWEB_VERSION = "OsdagWeb.Version";
+export const WEB_PACKINGPLATE_THICKNESS = "PackingPlate.Thickness";
+export const WEB_STIFFENERHOLLOW_B_THICKNESS = "StiffenerHollow.B.Thickness";
+export const WEB_STIFFENERHOLLOW_D_THICKNESS = "StiffenerHollow.D.Thickness";
+export const WEB_STIFFENERHOLLOW_OD_THICKNESS = "StiffenerHollow.OD.Thickness";
+export const WEB_TOPFLANGE_WIDTH_INC = "Topflange.Width_inc";
+export const WEB_TOPFLANGE_WIDTH_LB = "Topflange.Width_lb";
+export const WEB_TOPFLANGE_WIDTH_UB = "Topflange.Width_ub";
+export const WEB_TOTAL_DEPTH_INC = "Total.Depth_inc";
+export const WEB_TOTAL_DEPTH_LB = "Total.Depth_lb";
+export const WEB_TOTAL_DEPTH_UB = "Total.Depth_ub";
+export const WEB_UTILIZATION_RATIO = "Utilization.Ratio";
+export const WEB_WEB_WELD_REDUCTION = "Web_Weld.Reduction";
+export const WEB_WEB_WELD_STRENGTH_RED = "Web_Weld.Strength_red";

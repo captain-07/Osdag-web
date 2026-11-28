@@ -1,5 +1,32 @@
 import { validateRequiredFields } from '../../shared/utils/validation';
-import { KEY_DISP_COLUMNENDPLATE } from "../../../constants/generated/coreKeys";
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from '../../shared/config/prefCoreKeys';
+import {
+  KEY_AXIAL,
+  KEY_CONN,
+  KEY_CONNECTOR_MATERIAL,
+  KEY_D,
+  KEY_DISP_COLUMNENDPLATE,
+  KEY_DP_BOLT_HOLE_TYPE,
+  KEY_DP_BOLT_SLIP_FACTOR,
+  KEY_DP_BOLT_TYPE,
+  KEY_DP_DESIGN_METHOD,
+  KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
+  KEY_DP_DETAILING_EDGE_TYPE,
+  KEY_DP_DETAILING_GAP,
+  KEY_DP_WELD_FAB,
+  KEY_DP_WELD_MATERIAL_G_O,
+  KEY_GRD,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_MOMENT,
+  KEY_PLATETHK,
+  KEY_SECSIZE,
+  KEY_SEC_MATERIAL,
+  KEY_SHEAR,
+  KEY_SUPTDSEC,
+  KEY_TYP,
+  KEY_WELD_TYPE,
+} from "../../../constants/generated/coreKeys";
 
 export const columnColumnEndPlateConfig = {
   sessionName: "Column Column End Plate Connection",
@@ -8,29 +35,40 @@ export const columnColumnEndPlateConfig = {
   cadOptions: ["Model", "Column", "EndPlate"],
   
   defaultInputs: {
-    bolt_hole_type: "Standard",
     bolt_diameter: [],
     bolt_grade: [],
-    bolt_slip_factor: "0.3",
-    bolt_tension_type: "Non pre-tensioned",
     bolt_type: "Bearing Bolt",
     connectivity: "Flush End Plate",
     plate_thickness: [],
-    connector_material: "E 250 (Fe 410 W)A",
-    design_method: "Limit State Design",
-    detailing_corr_status: "No",
-    detailing_edge_type: "Sheared or hand flame cut",
-    detailing_gap: "0",
     load_axial: "100",
     load_moment: "100",
     load_shear: "100",
     material: "E 250 (Fe 410 W)A",
-    supported_designation: "WPB 900 X 300 X 291.46",
-    supported_material: "E 250 (Fe 410 W)A",
+    supported_designation: "UC 305 x 305 x 118",
     module: KEY_DISP_COLUMNENDPLATE,
-    weld_fab: "Shop Weld",
-    weld_material_grade: "410",
     weld_type: "Groove Weld",
+  },
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    module: KEY_MODULE,
+    connectivity: KEY_CONN,
+    bolt_diameter: KEY_D,
+    bolt_grade: KEY_GRD,
+    bolt_type: KEY_TYP,
+    plate_thickness: KEY_PLATETHK,
+    load_axial: KEY_AXIAL,
+    load_moment: KEY_MOMENT,
+    load_shear: KEY_SHEAR,
+    weld_type: KEY_WELD_TYPE,
+    // One column section is sent as both the section size and the supported section.
+    supported_designation: [KEY_SECSIZE, KEY_SUPTDSEC],
+    // The dock material is Material. The Column Section tab of Additional Inputs (supporting_material) is the
+    // column's material, Member.Material; the Connector tab (connector_material) is Connector.Material.
+    supporting_material: KEY_SEC_MATERIAL,
   },
 
   modalConfig: [
@@ -60,32 +98,31 @@ export const columnColumnEndPlateConfig = {
   buildSubmissionParams: (inputs, allSelected, lists) => {
 
     return {
-      "Member.Designation": inputs.supported_designation,
-      "Member.Material": inputs.supported_material,
-      "Bolt.Bolt_Hole_Type": inputs.bolt_hole_type,
-      "Bolt.Diameter": allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
-      "Bolt.Grade": allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
-      "Bolt.Slip_Factor": inputs.bolt_slip_factor,
-      "Bolt.TensionType": inputs.bolt_tension_type,
-      "Bolt.Type": inputs.bolt_type.replaceAll("_", " "),
-      "Connectivity": inputs.connectivity,
-      "Connector.Plate.Thickness_List": allSelected.plate_thickness 
+      [KEY_SECSIZE]: inputs.supported_designation,
+      [KEY_SEC_MATERIAL]: inputs.supporting_material,
+      [KEY_DP_BOLT_HOLE_TYPE]: inputs.bolt_hole_type,
+      [KEY_D]: allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
+      [KEY_GRD]: allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
+      [KEY_DP_BOLT_SLIP_FACTOR]: inputs.bolt_slip_factor,
+      [KEY_DP_BOLT_TYPE]: inputs.bolt_tension_type,
+      [KEY_TYP]: inputs.bolt_type.replaceAll("_", " "),
+      [KEY_CONN]: inputs.connectivity,
+      [KEY_PLATETHK]: allSelected.plate_thickness 
         ? lists.thicknessList : inputs.plate_thickness,
-      "Connector.Material": inputs.supported_material,
-      "Design.Design_Method": inputs.design_method,
-      "Detailing.Corrosive_Influences": inputs.detailing_corr_status,
-      "Detailing.Edge_type": inputs.detailing_edge_type,
-      "Detailing.Gap": inputs.detailing_gap,
-      "Load.Axial": inputs.load_axial || "0",
-      "Load.Moment": inputs.load_moment || "",
-      "Load.Shear": inputs.load_shear || "",
-      Material: inputs.material,
-      "Member.Supported_Section.Designation": inputs.supported_designation,
-      "Member.Supported_Section.Material": inputs.supported_material,
-      "Weld.Fab": inputs.weld_fab,
-      "Weld.Material_Grade_OverWrite": inputs.weld_material_grade,
-      "Weld.Type": inputs.weld_type,
-      Module: KEY_DISP_COLUMNENDPLATE,
+      [KEY_CONNECTOR_MATERIAL]: inputs.connector_material,
+      [KEY_DP_DESIGN_METHOD]: inputs.design_method,
+      [KEY_DP_DETAILING_CORROSIVE_INFLUENCES]: inputs.detailing_corr_status,
+      [KEY_DP_DETAILING_EDGE_TYPE]: inputs.detailing_edge_type,
+      [KEY_DP_DETAILING_GAP]: inputs.detailing_gap,
+      [KEY_AXIAL]: inputs.load_axial || "0",
+      [KEY_MOMENT]: inputs.load_moment || "",
+      [KEY_SHEAR]: inputs.load_shear || "",
+      [KEY_MATERIAL]: inputs.material,
+      [KEY_SUPTDSEC]: inputs.supported_designation,
+      [KEY_DP_WELD_FAB]: inputs.weld_fab,
+      [KEY_DP_WELD_MATERIAL_G_O]: inputs.weld_material_grade,
+      [KEY_WELD_TYPE]: inputs.weld_type,
+      [KEY_MODULE]: KEY_DISP_COLUMNENDPLATE,
     };
   },
 
@@ -114,15 +151,6 @@ export const columnColumnEndPlateConfig = {
           label: "Material",
           type: "select",
           options: "materialList",
-          onChange: (value, inputs, setInputs, materialList) => {
-            const material = materialList.find(item => item.id === value);
-            setInputs({
-              ...inputs,
-              material: material.Grade,
-              connector_material: material.Grade,
-              supported_material: material.Grade,
-            });
-          }
         }
       ]
     },

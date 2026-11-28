@@ -2,17 +2,35 @@ import ANGLES from "../../../../assets/TensionMember/Angles.png";
 import BACK_TO_BACK_ANGLES from "../../../../assets/TensionMember/back_back_angles.png";
 import STAR_ANGLES from "../../../../assets/TensionMember/star_angles.png";
 import CHANNELS from "../../../../assets/TensionMember/Channels.png";
+import BACK_TO_BACK_CHANNELS from "../../../../assets/TensionMember/back_back_channels_bolted.png";
 import ErrorImg from "../../../../assets/notSelected.png";
 import {
-  KEY_MODULE, KEY_SEC_PROFILE, KEY_LOCATION, KEY_SECSIZE, KEY_MATERIAL,
-  KEY_LENGTH, KEY_AXIAL, KEY_D, KEY_TYP, KEY_GRD, KEY_DP_BOLT_HOLE_TYPE,
-  KEY_DP_BOLT_SLIP_FACTOR, KEY_CONNECTOR_MATERIAL, KEY_DP_DETAILING_EDGE_TYPE,
-  KEY_DP_DETAILING_GAP, KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
-  KEY_DP_DESIGN_METHOD, KEY_PLATETHK, KEY_SEC_MATERIAL, KEY_DP_BOLT_TYPE,
+  KEY_AXIAL,
+  KEY_CONNECTOR_MATERIAL,
+  KEY_D,
   KEY_DISP_TENSION_BOLTED,
+  KEY_DP_BOLT_HOLE_TYPE,
+  KEY_DP_BOLT_SLIP_FACTOR,
+  KEY_DP_BOLT_TYPE,
+  KEY_DP_DESIGN_METHOD,
+  KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
+  KEY_DP_DETAILING_EDGE_TYPE,
+  KEY_DP_DETAILING_GAP,
+  KEY_GRD,
+  KEY_LENGTH,
+  KEY_LOCATION,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_PLATETHK,
+  KEY_SECSIZE,
+  KEY_SEC_MATERIAL,
+  KEY_SEC_PROFILE,
+  KEY_TYP,
 } from "../../../../constants/generated/coreKeys";
 
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from "../../../shared/config/prefCoreKeys";
 import { validateRequiredFields } from '../../../shared/utils/validation';
+import { prefText } from "../../../shared/utils/prefValue";
 export const boltedToEndConfig = {
   sessionName: "Tension Member Bolted Design",
   designType: KEY_DISP_TENSION_BOLTED,
@@ -23,7 +41,6 @@ export const boltedToEndConfig = {
     bolt_diameter: [],
     bolt_grade: [],
     bolt_type: "Bearing Bolt",
-    connector_material: "E 250 (Fe 410 W)A",
     section_profile: "Back to Back Angles",
     location: "Long Leg",
     length: "1250",
@@ -32,14 +49,32 @@ export const boltedToEndConfig = {
     plate_thickness: [],
     section_designation: [],
     material: "E 250 (Fe 410 W)A",
-    bolt_hole_type: "Standard",
-    bolt_slip_factor: "0.3",
-    bolt_tension_type: "Pre-tensioned",
     member_designation: "All",
-    detailing_edge_type: "Rolled, machine-flame cut, sawn and planed",
-    detailing_gap: "10",
-    detailing_corr_status: "No",
-    design_method: "Limit State Design",
+  },
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    module: KEY_MODULE,
+    bolt_diameter: KEY_D,
+    bolt_grade: KEY_GRD,
+    bolt_type: KEY_TYP,
+    plate_thickness: KEY_PLATETHK,
+    // The .osi loader also maps "Section.Profile" and "Section Profile" (the latter is the constant
+    // with the odd Plate Girder name) onto this field, so it declares them although the builder sends Member.Profile.
+    section_profile: KEY_SEC_PROFILE,
+    location: KEY_LOCATION,
+    section_designation: KEY_SECSIZE,
+    length: KEY_LENGTH,
+    axial_force: KEY_AXIAL,
+    // The dock material is Material; supported_material is the section tab of Additional Inputs, sent as the member material.
+    material: KEY_MATERIAL,
+    supported_material: KEY_SEC_MATERIAL,
+    // member_designation is a leftover default and profile_image is only a picture.
+    member_designation: null,
+    profile_image: null,
   },
 
   modalConfig: [
@@ -67,6 +102,8 @@ export const boltedToEndConfig = {
         return STAR_ANGLES;
       case "Channels":
         return CHANNELS;
+      case "Back to Back Channels":
+        return BACK_TO_BACK_CHANNELS;
       default:
         return ErrorImg;
     }
@@ -124,19 +161,19 @@ export const boltedToEndConfig = {
     );
 
     return {
-      [KEY_DP_BOLT_HOLE_TYPE]: String(inputs.bolt_hole_type),
+      [KEY_DP_BOLT_HOLE_TYPE]: prefText(inputs.bolt_hole_type),
       [KEY_D]: getArrayParam(allSelected.bolt_diameter, lists.boltDiameterList, inputs.bolt_diameter),
       [KEY_GRD]: getArrayParam(allSelected.bolt_grade, lists.propertyClassList, inputs.bolt_grade),
-      [KEY_DP_BOLT_SLIP_FACTOR]: String(inputs.bolt_slip_factor),
-      [KEY_DP_BOLT_TYPE]: String(inputs.bolt_tension_type),
+      [KEY_DP_BOLT_SLIP_FACTOR]: prefText(inputs.bolt_slip_factor),
+      [KEY_DP_BOLT_TYPE]: prefText(inputs.bolt_tension_type),
       [KEY_TYP]: String(inputs.bolt_type),
-      [KEY_CONNECTOR_MATERIAL]: String(inputs.connector_material),
+      [KEY_CONNECTOR_MATERIAL]: prefText(inputs.connector_material),
       [KEY_MATERIAL]: String(inputs.material),
-      [KEY_SEC_MATERIAL]: String(inputs.material),
-      [KEY_DP_DESIGN_METHOD]: String(inputs.design_method),
-      [KEY_DP_DETAILING_CORROSIVE_INFLUENCES]: String(inputs.detailing_corr_status),
-      [KEY_DP_DETAILING_EDGE_TYPE]: String(inputs.detailing_edge_type),
-      [KEY_DP_DETAILING_GAP]: String(inputs.detailing_gap),
+      [KEY_SEC_MATERIAL]: prefText(inputs.supported_material),
+      [KEY_DP_DESIGN_METHOD]: prefText(inputs.design_method),
+      [KEY_DP_DETAILING_CORROSIVE_INFLUENCES]: prefText(inputs.detailing_corr_status),
+      [KEY_DP_DETAILING_EDGE_TYPE]: prefText(inputs.detailing_edge_type),
+      [KEY_DP_DETAILING_GAP]: prefText(inputs.detailing_gap),
       [KEY_AXIAL]: String(inputs.axial_force),
       [KEY_SECSIZE]: allSelected.section_designation
         ? dynamicSectionList  // Entire list if "All" selected
@@ -210,14 +247,6 @@ export const boltedToEndConfig = {
           label: "Material",
           type: "select",
           options: "materialList",
-          onChange: (value, inputs, setInputs, materialList) => {
-            const material = materialList.find(item => item.id === value);
-            setInputs({
-              ...inputs,
-              material: material.Grade,
-              connector_material: material.Grade,
-            });
-          }
         },
         {
           key: "length",

@@ -215,3 +215,9 @@ The visualization utilities file [cadExport.js](../frontend/src/modules/shared/u
   Downloads individual structural component meshes (e.g., Column mesh, Beam mesh, Plate mesh) stored in the browser as individual separate `.stl` files sequentially, incorporating a brief delay to avoid browser queue blockages.
 
 
+
+### 4. Stored-File Download (`POST /api/design/downloadCad/`)
+This endpoint serves a CAD file a design run already wrote to `file_storage/cad_models/`. The body carries `format` (`obj`, `brep`, `step` or `iges`), `section` and `request_id`. The request id must be a UUID (the id the backend issued for the run) and the section a plain name of letters, digits, `_` and `-` (at most 64 characters); anything else is rejected with `invalid_request_id` or `invalid_section`. The resolved file path must lie inside the storage folder, otherwise the response is `file_not_found`. The web client does not call this endpoint today; its downloads come from the browser cache or from `exportCad`.
+
+### 5. On-Demand Export Checks (`POST /api/design/exportCad`)
+The export endpoint is a DRF view open to guests, so it uses the project's default anonymous and per-user throttles (a request over the limit gets `429 throttled`). Before any CAD is built it checks, in this order: the body is a JSON object; `module_id` is a known module (`unknown_module`); `format` is one of `step`, `iges`, `brep`, `stl`, `ifc` (`invalid_format`); `section` is a plain name (`invalid_section`; the module's adapter also rejects sections it cannot build); `input_values` is an object that passes the module's own `validate_input`, the same check the design endpoint runs (`missing_key`, `invalid_type`, `out_of_range`); and every material grade is known. All errors use the standard format of section 2.3a of chapter 2. A successful request still returns the file as an attachment. The old unused `api/design/cad` route has been removed.

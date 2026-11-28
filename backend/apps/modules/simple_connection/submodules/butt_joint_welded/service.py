@@ -2,7 +2,9 @@
 Service for Butt Joint Welded
 """
 from osdag_core.Common import KEY_DISP_BUTTJOINTWELDED
+from apps.core.utils.api_errors import failure_result
 from .adapter import validate_input, generate_output, create_cad_model
+from .schema import ButtJointWeldedInput
 import traceback
 
 
@@ -10,6 +12,9 @@ MODULE_ID = KEY_DISP_BUTTJOINTWELDED
 
 
 class Service:
+    # The design view validates the request with this before it enqueues the task.
+    input_model = ButtJointWeldedInput
+
     @staticmethod
     def calculate(inputs: dict, request=None, project_id=None, user_email=None) -> dict:
         try:
@@ -22,13 +27,7 @@ class Service:
                 'raw_csv': raw_csv or {},
             }
         except Exception as exc:
-            traceback.print_exc()
-            return {
-                'data': {},
-                'logs': [],
-                'success': False,
-                'error': str(exc),
-            }
+            return failure_result(exc, "butt joint welded calculation")
 
     @staticmethod
     def get_cad_model(inputs: dict, section: str, session: str, module=None) -> str:

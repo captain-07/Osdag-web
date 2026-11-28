@@ -8,15 +8,11 @@
     "PlateWidth": "200",
     "Material": "E 250 (Fe 410 W)A",
     "ButtJoint.CoverPlate": "Single-Cover",
-    "Load.Axial": "60",
+    "Load.Axial": "40",
     "Weld.Size": [
       "6",
       "8"
     ],
-    "Design.For": "Tension",
-    "Weld.Type": "Shop weld",
-    "Weld.Material_Grade_OverWrite": "290",
-    "Detailing.Edge_type": "Sheared or hand flame cut",
-    "Detailing.Packing_Plate": "No"
+    "Design.For": "Tension"
   }
 }

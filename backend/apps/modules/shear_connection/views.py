@@ -8,22 +8,19 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
 from rest_framework import status
-import traceback
 from osdag_core.Common import (
     KEY_DISP_FINPLATE, KEY_DISP_CLEATANGLE, KEY_DISP_HEADERPLATE, KEY_DISP_SEATED_ANGLE,
     VALUES_CONN, VALUES_CONN_1,
 )
 from .registry import ShearConnectionRegistry
 from apps.core.utils.module_helpers import (
-    handle_design_request,
     trigger_async_design,
     trigger_async_report
 )
 from apps.core import catalog
 from apps.core.models import CustomMaterials
-from apps.core.api.design.report_customization_api import generate_initial_report_core
 from apps.sections.options_merge import merge_user_sections_into_options
-from apps.core.utils.api_errors import error_response
+from apps.core.utils.api_errors import error_response, internal_error_response
 
 
 SHEAR_REPORT_MODULE_ID_MAP = {
@@ -157,6 +154,6 @@ class ShearConnectionViewSet(viewsets.ViewSet):
                 )
 
             return error_response('submodule_not_found', f'Sub-module {slug} not found', 404)
-        except Exception as e:
-            return error_response('internal_error', str(e), 500)
+        except Exception:
+            return internal_error_response("Options for the shear connection module")
     

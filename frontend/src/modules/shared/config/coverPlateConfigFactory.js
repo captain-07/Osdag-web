@@ -1,4 +1,32 @@
 import { validateRequiredFields } from '../utils/validation';
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from './prefCoreKeys';
+import {
+  KEY_AXIAL,
+  KEY_CONNECTOR_MATERIAL,
+  KEY_D,
+  KEY_DP_BOLT_HOLE_TYPE,
+  KEY_DP_BOLT_SLIP_FACTOR,
+  KEY_DP_BOLT_TYPE,
+  KEY_DP_DESIGN_METHOD,
+  KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
+  KEY_DP_DETAILING_EDGE_TYPE,
+  KEY_DP_DETAILING_GAP,
+  KEY_DP_WELD_FAB,
+  KEY_DP_WELD_MATERIAL_G_O,
+  KEY_FLANGEPLATE_PREFERENCES,
+  KEY_FLANGEPLATE_THICKNESS,
+  KEY_GRD,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_MOMENT,
+  KEY_SECSIZE,
+  KEY_SEC_MATERIAL,
+  KEY_SHEAR,
+  KEY_TYP,
+  KEY_WEBPLATE_THICKNESS,
+  KEY_WELD_TYPE,
+} from "../../../constants/generated/coreKeys";
+import { prefText } from "../utils/prefValue";
 
 // Shared shape for coverPlateBolted / columnColumnCoverPlateBolted, which were
 // identical except for ~8 values (session/designType strings, cadOptions'
@@ -9,6 +37,8 @@ export function makeCoverPlateBoltedConfig({
   cadOptions,
   sectionOptionsKey,
   defaultLoads,
+  defaultDesignation = "MB 300",
+  memberMaterialField,
 }) {
   const config = {
     sessionName,
@@ -17,27 +47,41 @@ export function makeCoverPlateBoltedConfig({
     cadOptions,
 
     defaultInputs: {
-      bolt_hole_type: "Standard",
       bolt_diameter: [],
       bolt_grade: [],
-      bolt_slip_factor: "0.3",
-      bolt_tension_type: "Pre-tensioned",
       bolt_type: "Bearing Bolt",
       flange_plate_preferences: "Outside",
       flange_plate_thickness: [],
-      connector_material: "E 250 (Fe 410 W)A",
       web_plate_thickness: [],
-      design_method: "Limit State Design",
-      detailing_corr_status: "No",
-      detailing_edge_type: "Sheared or hand flame cut",
-      detailing_gap: "3",
       load_axial: defaultLoads.axial,
       load_moment: defaultLoads.moment,
       load_shear: defaultLoads.shear,
       material: "E 250 (Fe 410 W)A",
-      member_designation: "MB 300",
-      member_material: "E 250 (Fe 410 W)A",
+      member_designation: defaultDesignation,
       module: designType,
+    },
+
+    // Every form field and the core key(s) it feeds; null for a field that feeds none.
+    // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+    coreKeys: {
+      ...PREF_CORE_KEYS,
+      ...MATERIAL_CORE_KEYS,
+      module: KEY_MODULE,
+      bolt_diameter: KEY_D,
+      bolt_grade: KEY_GRD,
+      bolt_type: KEY_TYP,
+      flange_plate_preferences: KEY_FLANGEPLATE_PREFERENCES,
+      // Both plate thickness fields read the one shared thicknessList when "All" is selected,
+      // so each field's "All" reaches both thickness keys.
+      flange_plate_thickness: KEY_FLANGEPLATE_THICKNESS,
+      web_plate_thickness: KEY_WEBPLATE_THICKNESS,
+      load_axial: KEY_AXIAL,
+      load_moment: KEY_MOMENT,
+      load_shear: KEY_SHEAR,
+      member_designation: KEY_SECSIZE,
+      // The dock material is Material. The section tab of Additional Inputs (`memberMaterialField`) is the
+      // member's material, Member.Material; the Connector tab (connector_material) is Connector.Material.
+      [memberMaterialField]: KEY_SEC_MATERIAL,
     },
 
     modalConfig: [
@@ -55,31 +99,31 @@ export function makeCoverPlateBoltedConfig({
     ],
 
     buildSubmissionParams: (inputs, allSelected, lists) => ({
-      "Bolt.Bolt_Hole_Type": inputs.bolt_hole_type,
-      "Bolt.Diameter": allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
-      "Bolt.Grade": allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
-      "Bolt.Slip_Factor": inputs.bolt_slip_factor,
-      "Bolt.TensionType": inputs.bolt_tension_type,
-      "Bolt.Type": inputs.bolt_type.replaceAll("_", " "),
-      "Connector.Flange_Plate.Preferences": inputs.flange_plate_preferences,
-      "Connector.Flange_Plate.Thickness_list": allSelected.flange_plate_thickness
+      [KEY_DP_BOLT_HOLE_TYPE]: prefText(inputs.bolt_hole_type),
+      [KEY_D]: allSelected.bolt_diameter ? lists.boltDiameterList : inputs.bolt_diameter,
+      [KEY_GRD]: allSelected.bolt_grade ? lists.propertyClassList : inputs.bolt_grade,
+      [KEY_DP_BOLT_SLIP_FACTOR]: prefText(inputs.bolt_slip_factor),
+      [KEY_DP_BOLT_TYPE]: prefText(inputs.bolt_tension_type),
+      [KEY_TYP]: inputs.bolt_type.replaceAll("_", " "),
+      [KEY_FLANGEPLATE_PREFERENCES]: inputs.flange_plate_preferences,
+      [KEY_FLANGEPLATE_THICKNESS]: allSelected.flange_plate_thickness
         ? lists.thicknessList
         : inputs.flange_plate_thickness,
-      "Connector.Material": inputs.connector_material,
-      "Connector.Web_Plate.Thickness_List": allSelected.web_plate_thickness
+      [KEY_CONNECTOR_MATERIAL]: prefText(inputs.connector_material),
+      [KEY_WEBPLATE_THICKNESS]: allSelected.web_plate_thickness
         ? lists.thicknessList
         : inputs.web_plate_thickness,
-      "Design.Design_Method": inputs.design_method,
-      "Detailing.Corrosive_Influences": inputs.detailing_corr_status,
-      "Detailing.Edge_type": inputs.detailing_edge_type,
-      "Detailing.Gap": inputs.detailing_gap,
-      "Load.Axial": inputs.load_axial || "0",
-      "Load.Moment": inputs.load_moment || "",
-      "Load.Shear": inputs.load_shear || "",
-      Material: inputs.material,
-      "Member.Designation": inputs.member_designation,
-      "Member.Material": inputs.member_material,
-      Module: designType,
+      [KEY_DP_DESIGN_METHOD]: prefText(inputs.design_method),
+      [KEY_DP_DETAILING_CORROSIVE_INFLUENCES]: prefText(inputs.detailing_corr_status),
+      [KEY_DP_DETAILING_EDGE_TYPE]: prefText(inputs.detailing_edge_type),
+      [KEY_DP_DETAILING_GAP]: prefText(inputs.detailing_gap),
+      [KEY_AXIAL]: inputs.load_axial || "0",
+      [KEY_MOMENT]: inputs.load_moment || "",
+      [KEY_SHEAR]: inputs.load_shear || "",
+      [KEY_MATERIAL]: inputs.material,
+      [KEY_SECSIZE]: inputs.member_designation,
+      [KEY_SEC_MATERIAL]: prefText(inputs[memberMaterialField]),
+      [KEY_MODULE]: designType,
     }),
 
     inputSections: [
@@ -98,15 +142,6 @@ export function makeCoverPlateBoltedConfig({
             label: "Material",
             type: "select",
             options: "materialList",
-            onChange: (value, inputs, setInputs, materialList) => {
-              const material = materialList.find((item) => item.id === value);
-              setInputs({
-                ...inputs,
-                material: material.Grade,
-                connector_material: material.Grade,
-                member_material: material.Grade,
-              });
-            },
           },
         ],
       },
@@ -215,6 +250,7 @@ export function makeCoverPlateWeldedConfig({
   cadOptions,
   sectionOptionsKey,
   defaultLoads,
+  defaultDesignation = "MB 600",
   memberMaterialField,
   extraSubmissionParams = {},
 }) {
@@ -227,22 +263,36 @@ export function makeCoverPlateWeldedConfig({
     defaultInputs: {
       flange_plate_preferences: "Outside",
       flange_plate_thickness: [],
-      connector_material: "E 165 (Fe 290)",
       web_plate_thickness: [],
-      design_method: "Limit State Design",
-      detailing_gap: "3",
-      detailing_edge_type: "Sheared or hand flame cut",
-      detailing_corr_status: "No",
       load_axial: defaultLoads.axial,
       load_moment: defaultLoads.moment,
       load_shear: defaultLoads.shear,
       material: "E 165 (Fe 290)",
-      member_designation: "MB 600",
-      member_material: "E 165 (Fe 290)",
+      member_designation: defaultDesignation,
       module: designType,
-      weld_fab: "Shop Weld",
-      weld_material_grade: "290",
       weld_type: "Fillet Weld",
+    },
+
+    // Every form field and the core key(s) it feeds; null for a field that feeds none.
+    // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+    coreKeys: {
+      ...PREF_CORE_KEYS,
+      ...MATERIAL_CORE_KEYS,
+      module: KEY_MODULE,
+      flange_plate_preferences: KEY_FLANGEPLATE_PREFERENCES,
+      // Both plate thickness fields read the one shared thicknessList when "All" is selected,
+      // so each field's "All" reaches both thickness keys.
+      flange_plate_thickness: KEY_FLANGEPLATE_THICKNESS,
+      web_plate_thickness: KEY_WEBPLATE_THICKNESS,
+      load_axial: KEY_AXIAL,
+      load_moment: KEY_MOMENT,
+      load_shear: KEY_SHEAR,
+      member_designation: KEY_SECSIZE,
+      weld_type: KEY_WELD_TYPE,
+      // The dock material is Material. The section tab of Additional Inputs (`memberMaterialField`) is the
+      // member's material, Member.Material; the Connector tab (connector_material) is Connector.Material.
+      material: KEY_MATERIAL,
+      [memberMaterialField]: KEY_SEC_MATERIAL,
     },
 
     modalConfig: [
@@ -256,26 +306,25 @@ export function makeCoverPlateWeldedConfig({
     ],
 
     buildSubmissionParams: (inputs, allSelected, lists) => ({
-      "Connector.Flange_Plate.Preferences": inputs.flange_plate_preferences,
-      "Connector.Flange_Plate.Thickness_list": allSelected.flange_plate_thickness
+      [KEY_FLANGEPLATE_PREFERENCES]: inputs.flange_plate_preferences,
+      [KEY_FLANGEPLATE_THICKNESS]: allSelected.flange_plate_thickness
         ? lists.thicknessList : inputs.flange_plate_thickness,
-      "Connector.Material": inputs.connector_material,
-      "Connector.Web_Plate.Thickness_List": allSelected.web_plate_thickness
+      [KEY_CONNECTOR_MATERIAL]: prefText(inputs.connector_material),
+      [KEY_WEBPLATE_THICKNESS]: allSelected.web_plate_thickness
         ? lists.thicknessList : inputs.web_plate_thickness,
-      "Design.Design_Method": inputs.design_method,
-      "Detailing.Corrosive_Influences": inputs.detailing_corr_status,
-      "Detailing.Edge_type": inputs.detailing_edge_type,
-      "Detailing.Gap": inputs.detailing_gap,
-      "Load.Axial": inputs.load_axial || "0",
-      "Load.Moment": inputs.load_moment || "0",
-      "Load.Shear": inputs.load_shear || "0",
-      "Material": inputs.material,
-      "Member.Designation": inputs.member_designation,
-      "Member.Material": inputs[memberMaterialField],
-      "Module": designType,
-      "Weld.Fab": inputs.weld_fab,
-      "Weld.Material_Grade_OverWrite": inputs.weld_material_grade || "290",
-      "Weld.Type": inputs.weld_type,
+      [KEY_DP_DESIGN_METHOD]: prefText(inputs.design_method),
+      // The core's Detailing tab of the welded cover plates is the gap alone.
+      [KEY_DP_DETAILING_GAP]: prefText(inputs.detailing_gap),
+      [KEY_AXIAL]: inputs.load_axial || "0",
+      [KEY_MOMENT]: inputs.load_moment || "0",
+      [KEY_SHEAR]: inputs.load_shear || "0",
+      [KEY_MATERIAL]: inputs.material,
+      [KEY_SECSIZE]: inputs.member_designation,
+      [KEY_SEC_MATERIAL]: prefText(inputs[memberMaterialField]),
+      [KEY_MODULE]: designType,
+      [KEY_DP_WELD_FAB]: prefText(inputs.weld_fab),
+      [KEY_DP_WELD_MATERIAL_G_O]: prefText(inputs.weld_material_grade),
+      [KEY_WELD_TYPE]: inputs.weld_type,
       "out_titles_status": [1, 1, 1, 1, 0],
       ...extraSubmissionParams,
     }),
@@ -296,15 +345,6 @@ export function makeCoverPlateWeldedConfig({
             label: "Material",
             type: "select",
             options: "materialList",
-            onChange: (value, inputs, setInputs, materialList) => {
-              const material = materialList.find(item => item.id === value);
-              setInputs({
-                ...inputs,
-                material: material.Grade,
-                connector_material: material.Grade,
-                member_material: material.Grade,
-              });
-            }
           }
         ]
       },

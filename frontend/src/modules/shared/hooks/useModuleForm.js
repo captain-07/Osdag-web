@@ -10,6 +10,8 @@ import {
 } from "../../../constants/generated/coreKeys";
 import { INPUT_KEY_TO_LIST } from "../constants/moduleDataKeys";
 import { loadStateFromOsi } from "../utils/osiLoader";
+import { shouldClearOverridesOnDockChange } from "../utils/dockDriverChange";
+import { isAdditionalInput, prefClearingFields } from "../utils/prefSyncKeys";
 
 const buildInitialSelectionStates = (config) =>
   (config.selectionConfig || []).reduce((acc, selection) => {
@@ -94,7 +96,8 @@ export const useModuleForm = (moduleConfig, moduleData) => {
       if (moduleKey) {
         const raw = sessionStorage.getItem(`prefill:${moduleKey}`);
         if (raw) {
-          const hasLoadedLists = Object.keys(safeModuleData).length > 0;
+          // The "All" of a selection is the whole option list, so the file is read once the lists are here.
+          const hasLoadedLists = safeModuleData.loadingOptions === false;
           if (hasLoadedLists) {
             const uiObj = JSON.parse(raw);
             loadStateFromOsi(uiObj, {
@@ -156,42 +159,41 @@ export const useModuleForm = (moduleConfig, moduleData) => {
   }, [displaySaveInputPopup]);
 
   const dockDriverSnapshotRef = useRef(null);
+  // The dock fields whose change clears the saved Additional Inputs (see `prefClearingFields`).
+  const dockDriverFieldNames = useMemo(() => prefClearingFields(moduleConfig), [moduleConfig]);
+  const dockDriverSnapshot = JSON.stringify(dockDriverFieldNames.map((field) => inputs?.[field]));
+  // The overrides of the previous commit: a file or project load (or a reset) sets the dock and the
+  // overrides in one commit, and what it loads must stay (see `dockDriverChange`). Updated by the
+  // effect after this one.
+  const previousOverridesRef = useRef(designPrefOverrides);
 
   useEffect(() => {
-    const currentDockDrivers = {
-      material: inputs?.material,
-      member_material: inputs?.member_material,
-      connector_material: inputs?.connector_material,
+    // A load only moves the last seen dock driver; the user's later edit of it clears.
+    const commit = {
+      previousSnapshot: dockDriverSnapshotRef.current,
+      snapshot: dockDriverSnapshot,
+      previousOverrides: previousOverridesRef.current,
+      overrides: designPrefOverrides,
     };
+    dockDriverSnapshotRef.current = dockDriverSnapshot;
+    if (!shouldClearOverridesOnDockChange(commit)) return;
 
-    if (!dockDriverSnapshotRef.current) {
-      dockDriverSnapshotRef.current = currentDockDrivers;
-      return;
-    }
+    // As on the desktop, every saved Additional Input is dropped: the design takes the core's
+    // values for the new dock again (the backend fills them), and the dialog shows those.
+    const withoutPrefs = (state) => {
+      if (!state || typeof state !== "object") return state;
+      const kept = Object.entries(state).filter(([name]) => !isAdditionalInput(moduleConfig, name));
+      return kept.length === Object.keys(state).length ? state : Object.fromEntries(kept);
+    };
+    setDesignPrefOverrides(withoutPrefs);
+    setInputs(withoutPrefs);
+    // designPrefOverrides is read only to tell a load from a user's dock change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dockDriverSnapshot, moduleConfig, setDesignPrefOverrides]);
 
-    const prev = dockDriverSnapshotRef.current;
-    const dockDriverChanged =
-      prev.material !== currentDockDrivers.material ||
-      prev.member_material !== currentDockDrivers.member_material ||
-      prev.connector_material !== currentDockDrivers.connector_material;
-
-    dockDriverSnapshotRef.current = currentDockDrivers;
-    if (!dockDriverChanged) return;
-
-    setDesignPrefOverrides((prevOverrides) => {
-      if (!prevOverrides || typeof prevOverrides !== "object") return prevOverrides;
-      const nextOverrides = { ...prevOverrides };
-      delete nextOverrides.supporting_material;
-      delete nextOverrides.supported_material;
-      delete nextOverrides.connector_material;
-      return nextOverrides;
-    });
-  }, [
-    inputs?.material,
-    inputs?.member_material,
-    inputs?.connector_material,
-    setDesignPrefOverrides,
-  ]);
+  useEffect(() => {
+    previousOverridesRef.current = designPrefOverrides;
+  }, [designPrefOverrides]);
 
   const updateModalState = (modalKey, isOpen) => {
     setModalStates((prev) => ({

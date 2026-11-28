@@ -7,7 +7,7 @@
     "Plate2Thickness": "12",
     "PlateWidth": "200",
     "Material": "E 250 (Fe 410 W)A",
-    "Load.Axial": "60",
+    "Load.Axial": "40",
     "Weld.Size": [
       "4",
       "5",
@@ -16,9 +16,6 @@
       "10",
       "12"
     ],
-    "Design.For": "Tension",
-    "Weld.Type": "Shop weld",
-    "Weld.Material_Grade_OverWrite": "290",
-    "Detailing.Edge_type": "Sheared or hand flame cut"
+    "Design.For": "Tension"
   }
 }

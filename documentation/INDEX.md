@@ -14,10 +14,11 @@ Welcome to the comprehensive Osdag-Web developer documentation. This index serve
 
 ### 2. [Chapter 2: Backend Architecture & Configuration](./chapter_2_backend_architecture.md)
 * **2.1 Django Application Structure (`apps/core` vs `apps/modules`):** Core database models and settings vs individual design module logic.
-* **2.2 Celery & Redis Integration:** Configuration details (`CELERY_BROKER_URL`, queues: `calculations`, `reports`, `celery`), concurrency tuning, task scheduling, and signal handling (`exec` wrappers), and the one design task that calculates once and builds CAD from the same solver (`DESIGN_READY` early message, final result).
+* **2.2 Celery & Redis Integration:** Configuration details (`CELERY_BROKER_URL`, queues: `calculations`, `reports`, `celery`), concurrency tuning, task scheduling, and signal handling (`exec` wrappers), and the one design task that calculates once and builds CAD from the same solver (`DESIGN_READY` early message, final result), and the limits on the plate girder optimisation WebSocket.
 * **2.3 The Adapter Pattern for Osdag Desktop Modules:** How backend adapters bridge Django web requests to the underlying Osdag desktop computational engine, and the input fixtures that test every adapter's `validate_input()`.
+* **2.3b Key Constants:** Design-input keys are `osdag_core.Common` constants imported by name; `web_keys.py` for keys the core lacks, the `test_no_inline_keys.py` guard.
 * **2.4 DB Schema & Models:** Detail `Project`, `Design`, `UserAccount`, and `OsiFile` fields and constraints.
-* **2.5 Asset Storage Lifecycle (CAD Models & Reports):** Filesystem storage structure of generated component geometries (BREP, STL) and PDF reports.
+* **2.5 Asset Storage Lifecycle (CAD Models & Reports):** Filesystem storage structure of generated component geometries (BREP, STL) and PDF reports; user text in the report is escaped and pdflatex runs without shell escape and with a timeout.
 
 
 ### 3. [Chapter 3: Authentication & Security System](./chapter_3_authentication_system.md)
@@ -28,7 +29,7 @@ Welcome to the comprehensive Osdag-Web developer documentation. This index serve
 * **3.5 OAuth & Email/Password Provider Merging & Conflict Resolution:** Firebase client-side provider linking vs. email-in-use rejection rules, and backend UID-based syncing.
 
 ### 4. [Chapter 4: Project Lifecycle & CRUD Operations](./chapter_4_project_lifecycle_crud.md)
-* **4.1 Project Model & Data Structs:** Structure of `inputs_json` (merged dock + pref states) and `outputs_json`.
+* **4.1 Project Model & Data Structs:** Structure of `inputs_json` (the design dictionary, core keys as in an `.osi` file) and `outputs_json`.
 * **4.2 CRUD REST Endpoints:** Detailed request/response specs for listing, creating, loading, updating, and deleting projects.
 * **4.3 Find by Name APIs:** Details of `ProjectByNameAPI` for unique project identity search.
 
@@ -37,7 +38,7 @@ Welcome to the comprehensive Osdag-Web developer documentation. This index serve
 * **5.2 Exporting OSI Files (`SaveOsiFromInputs`):** Base64 inline downloads for Guest users vs. DB-stored `OsiFile` records for authenticated users.
 * **5.3 Importing OSI Files (`OpenOsiUpload` & `OpenOsiById`):** Upload parsing, ID-based fetching, module resolution through the frontend module registry, and desktop module-name compatibility.
 * **5.4 Key Translation & Frontend Prefill Normalizer:** Mapping the file's keys to each module's form fields, desktop connectivity names, and desktop keys the web has no field for.
-* **5.5 Project-to-OSI Exporter Converter:** Flattening and mapping web preference overrides with `Pref.` prefixes for desktop compatibility.
+* **5.5 Project-to-OSI Export:** A project's stored design dictionary written as the desktop's flat YAML, unchanged; the migration that cleared the old form-state rows.
 * **5.6 Stateless Backend-Assisted Import & Frontend Configs:** In-memory upload parsing without database modification, key translation, and form hydration.
 
 
@@ -46,12 +47,12 @@ Welcome to the comprehensive Osdag-Web developer documentation. This index serve
 * **6.2 Custom Dropdowns & Section Merging:** How custom user sections are merged dynamically into options data via `merge_user_sections_into_options`.
 * **6.3 Interdependent Fields & Conditional Logic:** Visibility, validations, and field-dependent defaults.
 * **6.4 Contextual Dropdown Images:** Displaying descriptive SVG diagrams/images based on active selection (e.g., Column Section type changing the orientation schematic).
-* **6.5 The Input Dock Form Engine vs. Output Dock Display:** Handling read-only output parameters, failure checks, and styling rules.
+* **6.5 The Input Dock Form Engine vs. Output Dock Display:** The input field types, and the output dock built from the engine's `output_values` list (`output_layout`, visibility rules, popups, drawing dialogs, the empty dock endpoint, `/api/core-images/`).
 * **6.6 `EngineeringModule` Orchestration Controller:** The core shared frontend shell component managing module rendering, docks, validation states, API submission loops, and 3D CAD canvas integration.
-* **6.7 Module Input & Output Configurations (`*Config.js`, `*OutputConfig.js`):** Declarative schemas defining field metadata, units, validation criteria, and grouped structures for each connection type.
-* **6.7.3 Key Constants (`generated/coreKeys.js` and `UIStrings.js`):** Where frontend key strings come from, how to regenerate them from `Common.py`, and the CI check that fails on a stale file.
+* **6.7 Module Configurations (`*Config.js`):** Declarative schemas defining field metadata, units, validation criteria, and grouped structures for each connection type. The output dock needs no config file.
+* **6.7.3 Key Constants (`generated/coreKeys.js`, `generated/webKeys.js`, `UIStrings.js`):** Where frontend key strings come from (`KEY_*`, `DISP_*`, `CONN_*` from the core, `WEB_*` from `web_keys.py`), how to regenerate them, the CI check that fails on a stale file, and the ESLint rule that rejects inline key strings.
 * **6.7.4 Module Registry (`registry.js`):** The single module list that drives routes, menus, API slugs and module lookup, and how to add a module with one entry.
-* **6.8 Shared Display Configurations (`sectionDisplayConfig.js` & `outputImageMap.js`):** Mapping specific structural section details and linking calculated dimensions to dynamic visual schematic overlays.
+* **6.8 Shared Display Configurations (`sectionDisplayConfig.js`):** Mapping structural section details to the profile selection cards.
 
 ### 7. [Chapter 7: Additional Inputs & Design Preferences](./chapter_7_additional_inputs_design_preferences.md)
 * **7.1 The Additional Inputs Modal State Machine:** Tracking active tabs, drafts (`designPrefInputs`), and final overrides (`designPrefOverrides`).
@@ -122,6 +123,13 @@ Welcome to the comprehensive Osdag-Web developer documentation. This index serve
 * **13.16 Right-Sizing the Celery Worker Pools:** Using the Celery dashboard to size the 18 calculation, 8 CAD and 4 report workers.
 * **13.17 Error Tracking (Sentry or GlitchTip):** Optional backend and frontend exception reporting enabled by a DSN.
 * **13.18 Troubleshooting the Production Stack:** Common failures of the monitoring stack and their fixes.
+
+### 14. [Chapter 14: Browser Sweep (`e2e/`)](./chapter_14_browser_sweep.md)
+* **14.1 The Isolated Stack:** Django on its own port with a separate Postgres database, Vite with its own cache, no Redis, and the ports it never touches.
+* **14.2 What the Specs Cover:** Every module as a guest, Additional Inputs, the `.osi` round trip, desktop design examples, the default Design request.
+* **14.3 Snapshots and Known Issues:** `E2E_UPDATE=1`, the `defaults-drift` snapshots and `known-issues.mjs`.
+* **14.4 Writing a Spec:** The fixtures, waiting on what the page does, selector hooks.
+* **14.5 Limits:** What it cannot cover and what a CI job would need.
 
 ### Appendix: [Fixed & Resolved Issues Directory](./issues.md)
 * Tracking directory containing the statuses and fixes for architectural, storage, and security issues resolved in Chapters 1 to 3.

@@ -10,7 +10,26 @@ import img_5_RRRF_rotated from "../../../assets/CompressionMember/5.RRRF_rotated
 import img_6_RRRR from "../../../assets/CompressionMember/6.RRRR.PNG";
 
 import { validateRequiredFields } from '../../shared/utils/validation';
-import { KEY_DISP_COMPRESSION_COLUMN } from "../../../constants/generated/coreKeys";
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from "../../shared/config/prefCoreKeys";
+import {
+  KEY_ACTUAL_LEN_YY,
+  KEY_ACTUAL_LEN_ZZ,
+  KEY_ALLOW_UR,
+  KEY_AXIAL,
+  KEY_DISP_COMPRESSION_COLUMN,
+  KEY_DP_DESIGN_METHOD,
+  KEY_EFFECTIVE_AREA_PARA,
+  KEY_END1,
+  KEY_END1_Y,
+  KEY_END2,
+  KEY_END2_Y,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_OPTIMIZATION_PARA,
+  KEY_SECSIZE,
+  KEY_SEC_PROFILE,
+} from "../../../constants/generated/coreKeys";
+import { prefText } from "../../shared/utils/prefValue";
 export const axiallyLoadedColumnConfig = {
   sessionName: "Axially Loaded Column",
   designType: KEY_DISP_COMPRESSION_COLUMN,
@@ -29,10 +48,33 @@ export const axiallyLoadedColumnConfig = {
     end_condition_1_y: "Fixed",
     end_condition_2_y: "Fixed",
     axial_load: "100",
-    design_method: "Limit State Design",
-    allow_ur: "1.0",
-    effective_area_parameter: "1.0",
     optimum_para: "Utilization Ratio",
+  },
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    module: KEY_MODULE,
+    // The .osi loader also maps "Section.Profile" and "Section Profile" (the latter is the constant
+    // with the odd Plate Girder name) onto this field, so it declares them although the builder sends Member.Profile.
+    section_profile: KEY_SEC_PROFILE,
+    section_designation: KEY_SECSIZE,
+    material: KEY_MATERIAL,
+    actual_length_zz: KEY_ACTUAL_LEN_ZZ,
+    actual_length_yy: KEY_ACTUAL_LEN_YY,
+    end_condition_1: KEY_END1,
+    end_condition_2: KEY_END2,
+    end_condition_1_y: KEY_END1_Y,
+    end_condition_2_y: KEY_END2_Y,
+    axial_load: KEY_AXIAL,
+    allow_ur: KEY_ALLOW_UR,
+    effective_area_parameter: KEY_EFFECTIVE_AREA_PARA,
+    optimum_para: KEY_OPTIMIZATION_PARA,
+    // The two end condition pictures are only pictures.
+    end_condition_image_zz: null,
+    end_condition_image_yy: null,
   },
 
   modalConfig: [
@@ -137,21 +179,21 @@ export const axiallyLoadedColumnConfig = {
     };
 
     return {
-      Module: KEY_DISP_COMPRESSION_COLUMN,
-      "Member.Profile": String(inputs.section_profile),
-      "Member.Designation": getSectionDesignations(),
-      Material: String(inputs.material),
-      "Actual.Length_zz": String(inputs.actual_length_zz),
-      "Actual.Length_yy": String(inputs.actual_length_yy),
-      End_1: String(inputs.end_condition_1),
-      End_2: String(inputs.end_condition_2),
-      End_1_Y: String(inputs.end_condition_1_y),
-      End_2_Y: String(inputs.end_condition_2_y),
-      "Load.Axial": String(inputs.axial_load),
-      "Design.Design_Method": String(inputs.design_method || "Limit State Design"),
-      "Optimum.AllowUR": String(inputs.allow_ur || "1.0"),
-      "Effective.Area_Para": String(inputs.effective_area_parameter || "1.0"),
-      "Optimum.Para": String(inputs.optimum_para || "Utilization Ratio"),
+      [KEY_MODULE]: KEY_DISP_COMPRESSION_COLUMN,
+      [KEY_SEC_PROFILE]: String(inputs.section_profile),
+      [KEY_SECSIZE]: getSectionDesignations(),
+      [KEY_MATERIAL]: String(inputs.material),
+      [KEY_ACTUAL_LEN_ZZ]: String(inputs.actual_length_zz),
+      [KEY_ACTUAL_LEN_YY]: String(inputs.actual_length_yy),
+      [KEY_END1]: String(inputs.end_condition_1),
+      [KEY_END2]: String(inputs.end_condition_2),
+      [KEY_END1_Y]: String(inputs.end_condition_1_y),
+      [KEY_END2_Y]: String(inputs.end_condition_2_y),
+      [KEY_AXIAL]: String(inputs.axial_load),
+      [KEY_DP_DESIGN_METHOD]: prefText(inputs.design_method),
+      [KEY_ALLOW_UR]: prefText(inputs.allow_ur),
+      [KEY_EFFECTIVE_AREA_PARA]: prefText(inputs.effective_area_parameter),
+      [KEY_OPTIMIZATION_PARA]: String(inputs.optimum_para || "Utilization Ratio"),
     };
   },
 
@@ -241,13 +283,6 @@ export const axiallyLoadedColumnConfig = {
           label: "Material",
           type: "select",
           options: "materialList",
-          onChange: (value, inputs, setInputs, materialList) => {
-            const material = materialList.find((item) => item.id === value);
-            setInputs({
-              ...inputs,
-              material: material?.Grade || inputs.material,
-            });
-          },
         },
       ],
     },
@@ -290,6 +325,7 @@ export const axiallyLoadedColumnConfig = {
           key: "end_condition_2",
           label: "End 2",
           type: "dynamicSelect",
+          resetsWith: "end_condition_1",
           getOptions: (inputs) =>
             axiallyLoadedColumnConfig.getEnd2Options(inputs.end_condition_1),
         },
@@ -330,6 +366,7 @@ export const axiallyLoadedColumnConfig = {
           key: "end_condition_2_y",
           label: "End 2 (y-y)",
           type: "dynamicSelect",
+          resetsWith: "end_condition_1_y",
           getOptions: (inputs) =>
             axiallyLoadedColumnConfig.getEnd2Options(inputs.end_condition_1_y),
         },
@@ -356,33 +393,6 @@ export const axiallyLoadedColumnConfig = {
           label: "Axial Force (kN)",
           type: "number",
           validation: "positive_number",
-        },
-      ],
-    },
-    {
-      title: "Optimization",
-      fields: [
-        {
-          key: "allow_ur",
-          label: "Allowable Utilization Ratio (UR)",
-          type: "number",
-          validation: "positive_number",
-        },
-        {
-          key: "effective_area_parameter",
-          label: "Effective Area Parameter",
-          type: "number",
-          validation: "positive_number",
-        },
-        {
-          key: "optimum_para",
-          label: "Optimization Parameter",
-          type: "select",
-          options: [
-            { value: "Utilization Ratio", label: "Utilization Ratio" },
-            { value: "Cost", label: "Cost" },
-          ],
-          defaultValue: "Utilization Ratio",
         },
       ],
     },

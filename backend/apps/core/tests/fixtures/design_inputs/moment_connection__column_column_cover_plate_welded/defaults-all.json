@@ -28,7 +28,6 @@
       "110",
       "120"
     ],
-    "Connector.Material": "E 165 (Fe 290)",
     "Connector.Web_Plate.Thickness_List": [
       "8",
       "10",
@@ -54,19 +53,12 @@
       "110",
       "120"
     ],
-    "Design.Design_Method": "Limit State Design",
-    "Detailing.Corrosive_Influences": "No",
-    "Detailing.Edge_type": "Sheared or hand flame cut",
-    "Detailing.Gap": "3",
     "Load.Axial": "100",
     "Load.Moment": "100",
     "Load.Shear": "100",
     "Material": "E 165 (Fe 290)",
-    "Member.Designation": "MB 600",
-    "Member.Material": "E 165 (Fe 290)",
+    "Member.Designation": "UC 305 x 305 x 118",
     "Module": "Column-to-Column Cover Plate Welded Connection",
-    "Weld.Fab": "Shop Weld",
-    "Weld.Material_Grade_OverWrite": "290",
     "Weld.Type": "Fillet Weld",
     "out_titles_status": [
       1,

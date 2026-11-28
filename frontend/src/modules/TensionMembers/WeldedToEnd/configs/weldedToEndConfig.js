@@ -2,17 +2,28 @@ import ANGLES from "../../../../assets/TensionMember/Angles.png";
 import BACK_TO_BACK_ANGLES from "../../../../assets/TensionMember/back_back_angles.png";
 import STAR_ANGLES from "../../../../assets/TensionMember/star_angles.png";
 import CHANNELS from "../../../../assets/TensionMember/Channels.png";
+import BACK_TO_BACK_CHANNELS from "../../../../assets/TensionMember/back_back_channels_welded.png";
 import ErrorImg from "../../../../assets/notSelected.png";
 import {
-    KEY_MODULE, KEY_SEC_PROFILE, KEY_LOCATION, KEY_SECSIZE, KEY_MATERIAL,
-    KEY_LENGTH, KEY_AXIAL, KEY_CONNECTOR_MATERIAL, KEY_DP_DETAILING_EDGE_TYPE,
-    KEY_DP_DETAILING_GAP, KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
-    KEY_DP_DESIGN_METHOD, KEY_PLATETHK, KEY_SEC_MATERIAL,
-    KEY_DP_WELD_FAB, KEY_DP_WELD_MATERIAL_G_O,
+  KEY_AXIAL,
+  KEY_CONNECTOR_MATERIAL,
   KEY_DISP_TENSION_WELDED,
+  KEY_DP_DESIGN_METHOD,
+  KEY_DP_WELD_FAB,
+  KEY_DP_WELD_MATERIAL_G_O,
+  KEY_LENGTH,
+  KEY_LOCATION,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_PLATETHK,
+  KEY_SECSIZE,
+  KEY_SEC_MATERIAL,
+  KEY_SEC_PROFILE,
 } from "../../../../constants/generated/coreKeys";
 
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from "../../../shared/config/prefCoreKeys";
 import { validateRequiredFields } from '../../../shared/utils/validation';
+import { prefText } from "../../../shared/utils/prefValue";
 export const weldedToEndConfig = {
     sessionName: "Tension Member Welded Design",
     designType: KEY_DISP_TENSION_WELDED,
@@ -20,7 +31,6 @@ export const weldedToEndConfig = {
     cadOptions: ["Model", "Member", "Plate"],
 
     defaultInputs: {
-        connector_material: "E 250 (Fe 410 W)A",
         section_profile: "Back to Back Angles",
         location: "Long Leg",
         length: "1250",
@@ -30,12 +40,29 @@ export const weldedToEndConfig = {
         section_designation: [],
         material: "E 250 (Fe 410 W)A",
         member_designation: "All",
-        detailing_edge_type: "Rolled, machine-flame cut, sawn and planed",
-        detailing_gap: "10",
-        detailing_corr_status: "No",
-        design_method: "Limit State Design",
-        weld_fab: "Shop Weld",
-        weld_material_grade: "410",
+    },
+
+    // Every form field and the core key(s) it feeds; null for a field that feeds none.
+    // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+    coreKeys: {
+      ...PREF_CORE_KEYS,
+      ...MATERIAL_CORE_KEYS,
+      module: KEY_MODULE,
+      plate_thickness: KEY_PLATETHK,
+      // The .osi loader also maps "Section.Profile" and "Section Profile" (the latter is the constant
+      // with the odd Plate Girder name) onto this field, so it declares them although the builder sends Member.Profile.
+      section_profile: KEY_SEC_PROFILE,
+      location: KEY_LOCATION,
+      // The builder always sends the whole profile list, so the field itself is never read.
+      section_designation: KEY_SECSIZE,
+      length: KEY_LENGTH,
+      axial_force: KEY_AXIAL,
+      // The dock material is Material; supported_material is the section tab of Additional Inputs, sent as the member material.
+      material: KEY_MATERIAL,
+      supported_material: KEY_SEC_MATERIAL,
+      // member_designation is a leftover default and profile_image is only a picture.
+      member_designation: null,
+      profile_image: null,
     },
 
     modalConfig: [
@@ -59,6 +86,8 @@ export const weldedToEndConfig = {
                 return STAR_ANGLES;
             case "Channels":
                 return CHANNELS;
+            case "Back to Back Channels":
+                return BACK_TO_BACK_CHANNELS;
             default:
                 return ErrorImg;
         }
@@ -114,15 +143,12 @@ export const weldedToEndConfig = {
         );
 
         return {
-            [KEY_CONNECTOR_MATERIAL]: String(inputs.connector_material),
+            [KEY_CONNECTOR_MATERIAL]: prefText(inputs.connector_material),
             [KEY_MATERIAL]: String(inputs.material),
-            [KEY_SEC_MATERIAL]: String(inputs.material),
-            [KEY_DP_DESIGN_METHOD]: String(inputs.design_method),
-            [KEY_DP_DETAILING_CORROSIVE_INFLUENCES]: String(inputs.detailing_corr_status),
-            [KEY_DP_DETAILING_EDGE_TYPE]: String(inputs.detailing_edge_type),
-            [KEY_DP_DETAILING_GAP]: String(inputs.detailing_gap),
-            [KEY_DP_WELD_FAB]: String(inputs.weld_fab),
-            [KEY_DP_WELD_MATERIAL_G_O]: String(inputs.weld_material_grade),
+            [KEY_SEC_MATERIAL]: prefText(inputs.supported_material),
+            [KEY_DP_DESIGN_METHOD]: prefText(inputs.design_method),
+            [KEY_DP_WELD_FAB]: prefText(inputs.weld_fab),
+            [KEY_DP_WELD_MATERIAL_G_O]: prefText(inputs.weld_material_grade),
             [KEY_AXIAL]: String(inputs.axial_force),
             [KEY_SECSIZE]: dynamicSectionList,
             [KEY_LENGTH]: String(inputs.length),
@@ -192,14 +218,6 @@ export const weldedToEndConfig = {
                     label: "Material",
                     type: "select",
                     options: "materialList",
-                    onChange: (value, inputs, setInputs, materialList) => {
-                        const material = materialList.find(item => item.id === value);
-                        setInputs({
-                            ...inputs,
-                            material: material.Grade,
-                            connector_material: material.Grade,
-                        });
-                    }
                 },
                 {
                     key: "length",

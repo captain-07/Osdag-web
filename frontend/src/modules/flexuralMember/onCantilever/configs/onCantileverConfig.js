@@ -1,5 +1,26 @@
 import { validateRequiredFields } from '../../../shared/utils/validation';
-import { KEY_DISP_FLEXURE2 } from "../../../../constants/generated/coreKeys";
+import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from "../../../shared/config/prefCoreKeys";
+import {
+  KEY_ALLOW_CLASS,
+  KEY_BEARING_LENGTH,
+  KEY_DESIGN_TYPE_FLEXURE,
+  KEY_DISP_FLEXURE2,
+  KEY_DP_DESIGN_METHOD,
+  KEY_EFFECTIVE_AREA_PARA,
+  KEY_LENGTH,
+  KEY_LENGTH_OVERWRITE,
+  KEY_LOAD,
+  KEY_MATERIAL,
+  KEY_MODULE,
+  KEY_MOMENT,
+  KEY_SECSIZE,
+  KEY_SEC_MATERIAL,
+  KEY_SEC_PROFILE,
+  KEY_SHEAR,
+  KEY_SUPPORT_TYPE,
+  KEY_SUPPORT_TYPE2,
+} from "../../../../constants/generated/coreKeys";
+import { prefText } from "../../../shared/utils/prefValue";
 
 
 export const onCantileverConfig = {
@@ -15,7 +36,6 @@ export const onCantileverConfig = {
     section_profile: "Beams and Columns",
     section_designation: ["MB 400"],
     material: "E 250 (Fe 410 W)A",
-    section_material: "E 250 (Fe 410 W)A",
 
     support_type: "Major Laterally Supported",
     support_restraint: "Continuous, with lateral restraint to top flange",
@@ -25,12 +45,33 @@ export const onCantileverConfig = {
     shear_force: "50",
     bending_moment: "100",
 
-    design_method: "Limit State Design",
-    allowable_class: "Yes",
-    effective_area_parameter: "1.0",
-    length_overwrite: "NA",
-    bearing_length: "NA",
-    loading_condition: "Normal",
+  },
+
+  // Every form field and the core key(s) it feeds; null for a field that feeds none.
+  // The test in src/test/coreKeyMap.test.js checks this against what buildSubmissionParams sends.
+  coreKeys: {
+    ...PREF_CORE_KEYS,
+    ...MATERIAL_CORE_KEYS,
+    module: KEY_MODULE,
+    // The wire carries Member.Profile; the .osi loader also fills this field from the older Section.Profile / "Section Profile" names.
+    section_profile: KEY_SEC_PROFILE,
+    section_designation: KEY_SECSIZE,
+    // The dock material is Material; supporting_material is the section tab of Additional Inputs, sent as the member material.
+    material: KEY_MATERIAL,
+    supporting_material: KEY_SEC_MATERIAL,
+    // The three restraint fields carry the cantilever's own key names.
+    support_type: KEY_DESIGN_TYPE_FLEXURE,
+    support_restraint: KEY_SUPPORT_TYPE,
+    top_restraint: KEY_SUPPORT_TYPE2,
+    member_length: KEY_LENGTH,
+    shear_force: KEY_SHEAR,
+    bending_moment: KEY_MOMENT,
+    design_method: KEY_DP_DESIGN_METHOD,
+    allowable_class: KEY_ALLOW_CLASS,
+    effective_area_parameter: KEY_EFFECTIVE_AREA_PARA,
+    length_overwrite: KEY_LENGTH_OVERWRITE,
+    bearing_length: KEY_BEARING_LENGTH,
+    loading_condition: KEY_LOAD,
   },
 
   modalConfig: [
@@ -101,35 +142,35 @@ export const onCantileverConfig = {
 
     return {
       // Module identification
-      "Module": KEY_DISP_FLEXURE2,
+      [KEY_MODULE]: KEY_DISP_FLEXURE2,
 
       // Section
-      "Member.Profile": inputs.section_profile || "Beams and Columns",
-      "Member.Designation": sectionList,
+      [KEY_SEC_PROFILE]: inputs.section_profile || "Beams and Columns",
+      [KEY_SECSIZE]: sectionList,
 
       // Material
-      "Material": inputs.material || "",
-      "Member.Material": inputs.section_material || inputs.material || "",
+      [KEY_MATERIAL]: inputs.material || "",
+      [KEY_SEC_MATERIAL]: prefText(inputs.supporting_material),
 
       // Cantilever-specific restraints
-      "Flexure.Type": inputs.support_type || "Major Laterally Supported",
-      "Cantilever.Support": inputs.support_restraint || "Continuous, with lateral restraint to top flange",
-      "Cantilever.Top": inputs.top_restraint || "Free",
+      [KEY_DESIGN_TYPE_FLEXURE]: inputs.support_type || "Major Laterally Supported",
+      [KEY_SUPPORT_TYPE]: inputs.support_restraint || "Continuous, with lateral restraint to top flange",
+      [KEY_SUPPORT_TYPE2]: inputs.top_restraint || "Free",
 
       // Geometry
-      "Member.Length": inputs.member_length,
+      [KEY_LENGTH]: inputs.member_length,
 
       // Loads
-      "Load.Shear": inputs.shear_force,
-      "Load.Moment": inputs.bending_moment,
+      [KEY_SHEAR]: inputs.shear_force,
+      [KEY_MOMENT]: inputs.bending_moment,
 
       // Design preferences
-      "Design.Design_Method": inputs.design_method || "Limit State Design",
-      "Optimum.Class": inputs.allowable_class || "Yes",
-      "Effective.Area_Para": inputs.effective_area_parameter || "1.0",
-      "Length.Overwrite": inputs.length_overwrite || "NA",
-      "Bearing.Length": inputs.bearing_length || "NA",
-      "Loading.Condition": inputs.loading_condition || "Normal",
+      [KEY_DP_DESIGN_METHOD]: prefText(inputs.design_method),
+      [KEY_ALLOW_CLASS]: prefText(inputs.allowable_class),
+      [KEY_EFFECTIVE_AREA_PARA]: prefText(inputs.effective_area_parameter),
+      [KEY_LENGTH_OVERWRITE]: prefText(inputs.length_overwrite),
+      [KEY_BEARING_LENGTH]: prefText(inputs.bearing_length),
+      [KEY_LOAD]: prefText(inputs.loading_condition),
     };
   },
 
@@ -171,14 +212,6 @@ export const onCantileverConfig = {
           label: "Material",
           type: "select",
           options: "materialList",
-          onChange: (value, inputs, setInputs, materialList) => {
-            const material = materialList.find((m) => m.id === value);
-            setInputs({
-              ...inputs,
-              material: material?.Grade || "",
-              section_material: material?.Grade || "",
-            });
-          },
         },
       ],
     },
@@ -274,49 +307,6 @@ export const onCantileverConfig = {
           validation: "positive_number",
           placeholder: "Enter shear force", required: true },
       ],
-    },
-    {
-      title: "Optimization",
-      fields: [
-        {
-          key: "allowable_class",
-          label: "Allow Semi-Compact Sections",
-          type: "select",
-          options: [
-            { value: "Yes", label: "Yes" },
-            { value: "No", label: "No" }
-          ],
-          defaultValue: "Yes"
-        },
-        {
-          key: "effective_area_parameter",
-          label: "Effective Area Parameter",
-          type: "number",
-          validation: "positive_number"
-        },
-        {
-          key: "length_overwrite",
-          label: "Effective Length Parameter",
-          type: "text",
-          placeholder: "NA or a value in mm"
-        },
-        {
-          key: "bearing_length",
-          label: "Bearing Length (mm)",
-          type: "text",
-          placeholder: "NA or a value in mm"
-        },
-        {
-          key: "loading_condition",
-          label: "Loading Condition",
-          type: "select",
-          options: [
-            { value: "Normal", label: "Normal" },
-            { value: "Destabilizing", label: "Destabilizing" }
-          ],
-          defaultValue: "Normal"
-        }
-      ]
     },
   ],
 };

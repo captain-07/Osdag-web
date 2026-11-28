@@ -3,9 +3,13 @@ Shared utilities for module endpoints
 Handles authentication, guest mode, and project saving logic
 Used by all parent module ViewSets (shear_connection, moment_connection, etc.)
 """
+import logging
 from typing import Optional, Dict, Any
 from django.http import HttpRequest
 from apps.core.models import Project
+from apps.core.utils.api_errors import INTERNAL_ERROR_MESSAGE
+
+logger = logging.getLogger(__name__)
 
 
 def is_guest_user(request: HttpRequest) -> bool:
@@ -42,18 +46,17 @@ def save_to_project(
     project_id: int,
     user_email: str,
     inputs: Dict[str, Any],
-    submodule_slug: str,
-    module_name: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Save design inputs to a project in the database.
+
+    The project's module was set when it was created, and Recent Projects opens it by that
+    module id, so saving inputs must not change it.
     
     Args:
         project_id: ID of the project to update
         user_email: Email of the project owner (for verification)
         inputs: Design input parameters (JSON-serializable dict)
-        submodule_slug: URL slug of the sub-module (e.g., 'fin-plate')
-        module_name: Optional parent module name (e.g., 'shear-connection')
         
     Returns:
         dict: Result dictionary with 'saved', 'project_id', and optional 'error' keys
@@ -63,13 +66,7 @@ def save_to_project(
         
         # Update project with latest inputs
         project.inputs_json = inputs
-        project.submodule = submodule_slug.replace('-', '_')  # Store slug (e.g., 'fin_plate')
-        
-        # Optionally update parent module name
-        if module_name:
-            project.module = module_name.replace('-', '_')  # Store module (e.g., 'shear_connection')
-        
-        project.save()
+        project.save(update_fields=['inputs_json', 'updated_at'])
         
         return {
             'saved': True,
@@ -81,11 +78,12 @@ def save_to_project(
             'project_id': project_id,
             'error': 'Project not found or access denied'
         }
-    except Exception as e:
+    except Exception:
+        logger.exception("Could not save the inputs to project %s", project_id)
         return {
             'saved': False,
             'project_id': project_id,
-            'error': str(e)
+            'error': INTERNAL_ERROR_MESSAGE
         }
 
 
@@ -135,8 +133,6 @@ def handle_design_request(
                 project_id=project_id,
                 user_email=user_email,
                 inputs=inputs,
-                submodule_slug=submodule_slug,
-                module_name=module_name
             )
         else:
             context['project_result'] = {
@@ -151,6 +147,7 @@ def handle_design_request(
 from rest_framework.response import Response
 from rest_framework import status
 from apps.core.tasks import run_design_calculation_task, run_report_generation_task
+from apps.core.design_dictionary import fill_request_prefs
 from apps.core.osdag_overrides import unknown_material_error, user_id_from_request
 from apps.core.utils.api_errors import error_response
 
@@ -173,6 +170,12 @@ def trigger_async_design(module_name: str, submodule_slug: str, ServiceClass, re
     inputs = request.data.get('inputs', request.data)
     project_id = request.data.get('project_id')
     user_id = user_id_from_request(request)
+
+    # A bad request is a 400 here, with every bad key in `fields`, not a failed task later.
+    input_model = getattr(ServiceClass, 'input_model', None)
+    if input_model is not None:
+        # The task fills the Additional Inputs the request lacks before it validates; so do we.
+        input_model.validate_request(fill_request_prefs(inputs))
 
     material_error = _unknown_material_response(inputs, user_id)
     if material_error:

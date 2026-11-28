@@ -11,17 +11,15 @@ from rest_framework.response import Response
 from apps.core import catalog
 from apps.core.models import CustomMaterials
 from apps.core.utils.module_helpers import (
-    handle_design_request,
     trigger_async_design,
     trigger_async_report
 )
-from apps.core.api.design.report_customization_api import generate_initial_report_core
 from osdag_core.Common import (
     KEY_DISP_BUTTJOINTBOLTED, KEY_DISP_BUTTJOINTWELDED,
     KEY_DISP_LAPJOINTBOLTED, KEY_DISP_LAPJOINTWELDED,
 )
 from .registry import SimpleConnectionRegistry
-from apps.core.utils.api_errors import error_response
+from apps.core.utils.api_errors import error_response, internal_error_response
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +76,8 @@ class SimpleConnectionViewSet(viewsets.ViewSet):
         weld_size_list = ['4', '5', '6', '8', '10', '12']
 
         # Design preferences options
-        bolt_type_list = ['Non Pre-tensioned', 'Pre-tensioned']
+        # The core's Bolt tab Type options (Main.bolt_values in osdag_core/design_type/main.py)
+        bolt_type_list = ['Pre-tensioned', 'Non pre-tensioned']
         bolt_hole_type_list = ['Standard', 'Over-sized']
         slip_factor_list = ['0.3', '0.45', '0.5']
         edge_type_list = ['Sheared or hand flame cut', 'Rolled, machine-flame cut, sawn and planed']
@@ -135,8 +134,8 @@ class SimpleConnectionViewSet(viewsets.ViewSet):
                 return Response(data, status=status.HTTP_200_OK)
 
             return error_response('submodule_not_found', f'Sub-module {slug} not found', 404)
-        except Exception as exc:
-            return error_response('internal_error', str(exc), 500)
+        except Exception:
+            return internal_error_response("Options for the simple connection module")
     
     @action(detail=False, methods=['post'], url_path='(?P<submodule_slug>[^/.]+)/report/generate-initial')
     def report_generate_initial(self, request, submodule_slug=None):
