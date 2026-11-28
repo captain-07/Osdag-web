@@ -1,9 +1,12 @@
 """
 On-demand CAD export endpoint.
 
-This regenerates the merged CAD shape from `input_values` in the module adapter and
-exports the requested format (step/iges/brep/stl/ifc). IFC is produced in this view
-from the generated BREP via `cad_export.export_ifc` (IfcOpenShell mesh).
+This exports the requested format (step/iges/brep/stl/ifc) for a module. When the
+request names the design run (`request_id`), the BREP that run already wrote to
+`file_storage/cad_models/` is reused: formats are converted from it, so the design is
+not calculated again. Without a stored file (or without `request_id`) it falls back to
+regenerating the merged CAD shape from `input_values` in the module adapter, as before.
+IFC is produced in this view from the BREP via `cad_export.export_ifc` (IfcOpenShell mesh).
 
 The view is a DRF `APIView`: guests are limited by the `cad_export_anon` rate (10 a minute by default,
 `THROTTLE_CAD_EXPORT_ANON_RATE`), signed-in users by the default user rate, and errors use the standard
@@ -11,14 +14,12 @@ format. Before any CAD is built the module id, the input values (the module's ow
 `validate_input`, as the design endpoint does), the format and the section are checked.
 """
 
-import json
 import logging
 import os
 import re
 import uuid
+from io import BytesIO
 from typing import Any, Dict, Optional
-
-logger = logging.getLogger(__name__)
 
 from django.http import FileResponse
 from rest_framework.permissions import AllowAny
@@ -30,6 +31,8 @@ from apps.core.module_finder import get_module_api
 from apps.core.osdag_overrides import unknown_material_error, user_id_from_request, user_rows
 from apps.core.utils.api_errors import error_response
 from apps.core.utils.errors import OsdagApiException
+
+logger = logging.getLogger(__name__)
 
 EXPORT_FORMATS = ("step", "iges", "brep", "stl", "ifc")
 # Section names are part names such as "Model" or "Plate 1": letters, digits, space, "_" and "-".
@@ -67,7 +70,8 @@ class CADExport(APIView):
         "module_id": "...",
         "input_values": {...},
         "section": "Model" (optional),
-        "format": "step" | "iges" | "brep" | "stl" | "ifc"
+        "format": "step" | "iges" | "brep" | "stl" | "ifc",
+        "request_id": "<design task id>" (optional; reuses that run's stored BREP)
       }
     """
 
@@ -83,6 +87,7 @@ class CADExport(APIView):
         input_values = data.get("input_values") or data.get("inputs")
         section = data.get("section") or "Model"
         format_type = data.get("format") or ""
+        request_id = data.get("request_id")
 
         if not module_id:
             return error_response('missing_field', "module_id is required", 400)
@@ -95,6 +100,16 @@ class CADExport(APIView):
         format_type = format_type.lower()
         if not isinstance(section, str) or not SECTION_PATTERN.fullmatch(section):
             return error_response('invalid_section', "Invalid section name", 400)
+
+        # The design run's id is a UUID (the Celery task id). It only ever selects a file by
+        # exact name inside the CAD storage folder, never a path.
+        if request_id is not None:
+            if not isinstance(request_id, str):
+                return error_response('invalid_request_id', "Invalid request id.", 400)
+            try:
+                request_id = str(uuid.UUID(request_id))
+            except ValueError:
+                return error_response('invalid_request_id', "Invalid request id.", 400)
 
         try:
             module_api = get_module_api(module_id) if isinstance(module_id, str) else None
@@ -123,13 +138,21 @@ class CADExport(APIView):
             except Exception:
                 logger.exception("CAD export input check failed (module_id=%s)", module_id)
                 return error_response('invalid_input', "The input values are not valid for this module", 400)
-            return self._export(module_api, module_id, input_values, section, format_type)
+            return self._export(module_api, module_id, input_values, section, format_type, request_id)
 
-    def _export(self, module_api, module_id: str, input_values: Dict[str, Any], section: str, format_type: str):
+    def _export(self, module_api, module_id: str, input_values: Dict[str, Any], section: str, format_type: str,
+                request_id: Optional[str] = None):
         # Resolve repo/back roots for file path handling
         current_dir = os.path.dirname(os.path.abspath(__file__))
         repo_root = os.path.abspath(os.path.join(current_dir, "../../../../../"))
         backend_root = os.path.join(repo_root, "backend")
+        storage_roots = _storage_roots(repo_root, backend_root)
+
+        # Reuse what the design run already built when it is still on disk. This turns an
+        # export into a format conversion, not another design calculation.
+        reused = self._export_from_stored(request_id, section, format_type, storage_roots)
+        if reused is not None:
+            return reused
 
         session_id = str(uuid.uuid4())
 
@@ -183,23 +206,119 @@ class CADExport(APIView):
             out_abs_path = _swap_ext(brep_abs, f".{format_type}")
 
         # Only a file inside the CAD storage folder is read or removed.
-        storage_root = os.path.realpath(os.path.join(backend_root, "file_storage", "cad_models"))
         out_abs_path = os.path.realpath(out_abs_path)
-        if not out_abs_path.startswith(storage_root + os.sep) or not os.path.isfile(out_abs_path):
+        if not any(_is_inside(root, out_abs_path) for root in storage_roots) or not os.path.isfile(out_abs_path):
             logger.error("[CADExport] Expected output file missing or outside the CAD storage folder")
             return error_response('file_not_found', f"{format_type.upper()} file does not exist.", 404)
 
-        # Read into memory then delete - zero disk accumulation for on-demand exports
-        from io import BytesIO
-        with open(out_abs_path, "rb") as f:
-            file_bytes = f.read()
+        return self._file_response(out_abs_path, f"{session_id}_{section}.{format_type}", delete=True)
+
+    def _export_from_stored(self, request_id: Optional[str], section: str, format_type: str,
+                            storage_roots):
+        """Serve or convert the design run's stored BREP; None when there is none to reuse."""
+        if not request_id:
+            return None
+
+        for storage_root in storage_roots:
+            brep_path = os.path.realpath(os.path.join(storage_root, f"{request_id}_{section}.brep"))
+            if _is_inside(storage_root, brep_path) and os.path.isfile(brep_path):
+                break
+        else:
+            return None
+
+        # The design run already wrote these next to the BREP, so serve them as they are.
+        if format_type == "brep":
+            return self._file_response(brep_path, f"{request_id}_{section}.brep", delete=False)
+        if format_type == "stl":
+            stl_path = brep_path[: -len(".brep")] + ".stl"
+            if os.path.isfile(stl_path):
+                return self._file_response(stl_path, f"{request_id}_{section}.stl", delete=False)
+
+            out_abs_path = os.path.join(storage_root, f"{uuid.uuid4()}_{section}.stl")
+            try:
+                from apps.core.utils.mesh_export import write_stl
+                from apps.core.utils.report_image_generator import read_brep_file
+
+                write_stl(read_brep_file(brep_path), out_abs_path)
+            except Exception as exc:
+                logger.exception(
+                    "STL export from the stored design run failed (request_id=%s, section=%s)",
+                    request_id, section,
+                )
+                if os.path.isfile(out_abs_path):
+                    try:
+                        os.remove(out_abs_path)
+                    except OSError:
+                        logger.warning(f"[CADExport] Could not delete partial file {out_abs_path}")
+                return error_response('cad_export_failed', f"STL export failed: {exc!s}", 500)
+
+            return self._file_response(out_abs_path, f"{request_id}_{section}.stl", delete=True)
+
+        # step/iges/ifc: convert the stored geometry, without recalculating the design.
+        out_abs_path = os.path.join(storage_root, f"{uuid.uuid4()}_{section}.{format_type}")
         try:
-            os.remove(out_abs_path)
-            logger.info(f"[CADExport] Deleted temp file: {out_abs_path}")
-        except Exception as e:
-            logger.warning(f"[CADExport] Could not delete temp file {out_abs_path}: {e}")
+            from apps.core.utils.report_image_generator import read_brep_file
+
+            shape = read_brep_file(brep_path)
+            if format_type == "ifc":
+                from apps.core.utils.cad_export import export_ifc
+                export_ifc(shape, out_abs_path)
+            elif format_type == "step":
+                from apps.core.utils.cad_export import export_step
+                export_step(shape, out_abs_path)
+            else:
+                from apps.core.utils.cad_export import export_iges
+                export_iges(shape, out_abs_path)
+        except Exception as exc:
+            logger.exception(
+                "CAD export from the stored design run failed (request_id=%s, section=%s, format=%s)",
+                request_id, section, format_type,
+            )
+            if os.path.isfile(out_abs_path):
+                try:
+                    os.remove(out_abs_path)
+                except OSError:
+                    logger.warning(f"[CADExport] Could not delete partial file {out_abs_path}")
+            return error_response('cad_export_failed', f"{format_type.upper()} export failed: {exc!s}", 500)
+
+        return self._file_response(out_abs_path, f"{request_id}_{section}.{format_type}", delete=True)
+
+    @staticmethod
+    def _file_response(abs_path: str, download_name: str, delete: bool):
+        with open(abs_path, "rb") as f:
+            file_bytes = f.read()
+        if delete:
+            try:
+                os.remove(abs_path)
+                logger.info(f"[CADExport] Deleted temp file: {abs_path}")
+            except Exception as e:
+                logger.warning(f"[CADExport] Could not delete temp file {abs_path}: {e}")
 
         response = FileResponse(BytesIO(file_bytes), content_type="application/octet-stream")
-        response["Content-Disposition"] = f'attachment; filename="{session_id}_{section}.{format_type}"'
+        response["Content-Disposition"] = f'attachment; filename="{download_name}"'
         return response
+
+
+def _is_inside(root: str, path: str) -> bool:
+    """True when `path` is inside `root` (both already real paths)."""
+    return path.startswith(root + os.sep)
+
+
+def _storage_roots(repo_root: str, backend_root: str):
+    """CAD storage folders to look in, most current first.
+
+    Adapters write under the process working directory (`file_storage/cad_models`), which is
+    the repo root in the production containers and `backend/` in local development. The
+    repo-root and backend-root folders are kept as fallbacks for either layout.
+    """
+    roots = []
+    for candidate in (
+        os.path.join(os.getcwd(), "file_storage", "cad_models"),
+        os.path.join(repo_root, "file_storage", "cad_models"),
+        os.path.join(backend_root, "file_storage", "cad_models"),
+    ):
+        real = os.path.realpath(candidate)
+        if real not in roots:
+            roots.append(real)
+    return roots
 

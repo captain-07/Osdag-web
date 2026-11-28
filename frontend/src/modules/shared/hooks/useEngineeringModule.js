@@ -280,6 +280,7 @@ export const useEngineeringModule = (moduleConfig) => {
       status,
       setStatus,
       cadModelPaths: cadData?.paths,
+      cadRequestId: cadData?.requestId,
       renderBoolean,
       modelKey,
       screenshotTrigger,

@@ -96,17 +96,22 @@ export async function downloadCad(format) {
 }
 
 /**
- * Export CAD for requested format by regenerating from input_values.
+ * Export CAD for requested format. When `requestId` names the design run that
+ * produced the model, the backend converts the stored geometry instead of
+ * recalculating the design.
  */
-export async function exportCad(module_id, input_values, format, section = "Model") {
+export async function exportCad(module_id, input_values, format, section = "Model", requestId = null) {
+  const body = {
+    module_id,
+    section,
+    format,
+    input_values,
+  };
+  if (requestId) body.request_id = requestId;
+
   const res = await apiClient(CAD.export, {
     method: "POST",
-    body: JSON.stringify({
-      module_id,
-      section,
-      format,
-      input_values,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {

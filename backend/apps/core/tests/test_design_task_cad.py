@@ -84,6 +84,9 @@ class RealDesignTests(SimpleTestCase):
         module_name, slug, directory, name = FIN_PLATE
         with CountingMain() as counter:
             result = run_task(module_name, slug, fixture_inputs(directory, name))
+        self.assertTrue(result["success"])
+        self.assertTrue(result["data"])
+        self.assertIsInstance(result["logs"], list)
         self.assertTrue(result["design_status"])
         self.assertEqual(counter.count, 1)
         self.assertEqual(set(result["files"]), FIN_PLATE_SECTIONS)
@@ -136,6 +139,15 @@ class RealDesignTests(SimpleTestCase):
         self.assertEqual(result["files"], {})
         self.assertEqual(result["hover_dict"], {})
 
+    def test_result_names_the_run_and_every_section_is_stored_under_that_name(self):
+        module_name, slug, directory, name = FIN_PLATE
+        task_id = str(uuid.uuid4())
+        result = run_task(module_name, slug, fixture_inputs(directory, name), task_id=task_id)
+        self.assertEqual(result["request_id"], task_id)
+        for section in FIN_PLATE_SECTIONS:
+            stored = Path.cwd() / "file_storage" / "cad_models" / f"{task_id}_{section}.brep"
+            self.assertTrue(stored.is_file(), stored)
+
 
 class StubbedServiceTests(SimpleTestCase):
     def setUp(self):
@@ -179,6 +191,15 @@ class StubbedServiceTests(SimpleTestCase):
         generate.assert_not_called()
         self.assertFalse(result["success"])
         self.assertEqual(result["files"], {})
+
+    def test_calculation_exception_returns_generic_error_and_builds_no_cad(self):
+        with patch.object(FakeService, "calculate", side_effect=RuntimeError("solver failed")), \
+                patch.object(cad_helpers, "generate_cad_models") as generate:
+            result = run_task("shear-connection", "fin-plate", {})
+        generate.assert_not_called()
+        self.assertFalse(result["success"])
+        self.assertEqual(result["error"], tasks.INTERNAL_ERROR_MESSAGE)
+        self.assertEqual(result["data"], {})
 
 
 class EarlyMessageTests(SimpleTestCase):

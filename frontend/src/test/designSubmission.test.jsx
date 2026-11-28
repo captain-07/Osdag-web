@@ -139,6 +139,17 @@ describe("a safe design", () => {
     expect(view.result.current.loading).toBe(false);
   });
 
+  it("reads the CAD files from the design result and makes no separate CAD request", async () => {
+    const createDesign = vi.fn(async () => ok(safeBody({ request_id: "run-1" })));
+    const createCad = vi.fn();
+    const view = setup({ createDesign, createCad });
+    await view.submit();
+    expect(createDesign).toHaveBeenCalledTimes(1);
+    expect(createCad).not.toHaveBeenCalled();
+    expect(view.result.current.cadData.paths).toEqual({ Beam: "/files/beam.glb", Column: "/files/column.glb", other: "/files/other.glb" });
+    expect(view.result.current.cadData.requestId).toBe("run-1");
+  });
+
   it("walks the status from the request to complete, then back to idle", async () => {
     vi.useFakeTimers();
     let release;
@@ -341,7 +352,7 @@ describe("results that do not come from a design", () => {
     const view = await designed();
     act(() => view.result.current.resetDesignState());
     expect(view.result.current).toMatchObject({ output: null, outputLayout: null, designSafe: null, logs: null, designData: {}, designLogs: [], modelKey: 0 });
-    expect(view.result.current.cadData).toEqual({ paths: {}, hover: {}, render: false });
+    expect(view.result.current.cadData).toEqual({ paths: {}, hover: {}, render: false, requestId: null });
   });
 
   it("loadSavedOutputs shows a saved project's flat outputs with no dock layout, so its buttons stay off", () => {

@@ -76,8 +76,12 @@ export const EngineeringModule = ({
 
   const {
     output, outputLayout, designSafe, logs, rawCsvData, loading, renderBoolean, modelKey, status, setStatus,
+<<<<<<< HEAD
     screenshotTrigger, setScreenshotTrigger, cadModelPaths, hoverDict: ctxHoverDict,
     fieldErrors, prefErrors, clearFieldError
+=======
+    screenshotTrigger, setScreenshotTrigger, cadModelPaths, cadRequestId, hoverDict: ctxHoverDict
+>>>>>>> 66d81a538 (Enhance CAD export functionality to reuse stored BREP files)
   } = designStatus;
 
   // The output dock lists the engine's outputs: the latest design's layout, or the module's
@@ -788,7 +792,8 @@ export const EngineeringModule = ({
           moduleId,
           inputValues,
           format,
-          "Model"
+          "Model",
+          cadRequestId
         );
 
         if (!result?.success || !result?.blob) {

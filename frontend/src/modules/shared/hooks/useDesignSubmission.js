@@ -41,6 +41,7 @@ export const useDesignSubmission = (service, moduleConfig) => {
   const [designData, setDesignData] = useState({});
   const [designLogs, setDesignLogs] = useState([]);
   const [cadModelPaths, setCadModelPaths] = useState({});
+  const [cadRequestId, setCadRequestId] = useState(null);
   const [hoverDict, setHoverDict] = useState({});
   const [renderCadModel, setRenderCadModel] = useState(false);
   const [displayPDF, setDisplayPDF] = useState(false);
@@ -291,6 +292,8 @@ export const useDesignSubmission = (service, moduleConfig) => {
       }
 
       showDesign(designBody);
+      // The id the backend named this run's stored CAD files after; exports reuse them.
+      setCadRequestId(designBody?.request_id || null);
 
       if (designBody?.design_status === false) {
         const failMessage = "Design is unsafe / failed. Please inspect calculation logs for details.";
@@ -377,6 +380,7 @@ export const useDesignSubmission = (service, moduleConfig) => {
     setDesignData({});
     setDesignLogs([]);
     setCadModelPaths({});
+    setCadRequestId(null);
     setHoverDict({});
     setRenderCadModel(false);
     setRenderBoolean(false);
@@ -403,6 +407,7 @@ export const useDesignSubmission = (service, moduleConfig) => {
     setLogs(null);
     setRawCsvData({});
     setRenderBoolean(false);
+    setCadRequestId(null);
     setModelKey((prev) => prev + 1);
     setLoading(false);
     setStatus({
@@ -466,6 +471,7 @@ export const useDesignSubmission = (service, moduleConfig) => {
       normalizedFiles[mapped] = value;
     });
     setCadModelPaths(normalizedFiles);
+    setCadRequestId(null);
     setHoverDict(hover || {});
     setRenderCadModel(true);
     setRenderBoolean(true);
@@ -482,6 +488,7 @@ export const useDesignSubmission = (service, moduleConfig) => {
       paths: cadModelPaths,
       hover: hoverDict,
       render: renderCadModel,
+      requestId: cadRequestId,
     },
     displayPDF,
     setDisplayPDF,

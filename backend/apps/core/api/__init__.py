@@ -23,7 +23,6 @@ from .design.core_images_api import CoreImageView
 from .design.report_customization_api import ParseReportSections, CustomizeReport
 
 # CAD exports
-from .cad.cad_model_api import CADGeneration
 from .cad.cad_model_download import CADDownload
 from .cad.cad_model_export import CADExport
 
@@ -44,7 +43,7 @@ __all__ = [
     'CreateDesignReport', 'CoreImageView',
     'ParseReportSections', 'CustomizeReport',
     # CAD
-    'CADGeneration', 'CADDownload', 'CADExport',
+    'CADDownload', 'CADExport',
     # Modules
     'GetModules',
 ]

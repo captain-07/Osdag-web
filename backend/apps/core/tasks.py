@@ -164,6 +164,9 @@ def run_design_calculation_task(self, module_name: str, submodule_slug: str, inp
         result['files'] = {}
         result['hover_dict'] = {}
         result['warnings'] = []
+        # The id the CAD files are named after, so a later export can reuse them instead of
+        # recalculating the design. None for a task without an id (a direct function call).
+        result['request_id'] = str(self.request.id) if self.request.id else None
 
         # The output dock is built from the solved module's own output list. Without a layout
         # the page falls back to the module's empty dock.
