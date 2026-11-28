@@ -364,8 +364,6 @@ describe("results that do not come from a design", () => {
     act(() => view.result.current.resetDesignState());
     expect(view.result.current).toMatchObject({ output: null, outputLayout: null, designSafe: null, logs: null, designData: {}, designLogs: [], modelKey: 0 });
     expect(view.result.current.cadData).toEqual({ paths: {}, hover: {}, render: false, requestId: null });
-<<<<<<< HEAD
-=======
   });
 
 <<<<<<< HEAD

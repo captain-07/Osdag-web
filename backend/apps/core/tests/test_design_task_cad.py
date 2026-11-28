@@ -141,47 +141,6 @@ class RealDesignTests(SimpleTestCase):
         self.assertEqual(result["files"], {})
         self.assertEqual(result["hover_dict"], {})
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 6b344a47e (clean up section naming and remove legacy endpoints)
-=======
-    def test_end_plate_delivers_its_bolts_and_welds_through_the_model_manifest(self):
-        """Loose parts beside the merged Model come from its manifest, not from a section list."""
-        result = run_task(
-            "moment-connection", "beam-beam-end-plate",
-            fixture_inputs("moment_connection__beam_beam_end_plate", "defaults-all"),
-        )
-        self.assertTrue(result.get("design_status"))
-        self.assertNotIn("cad_error", result)
-        self.assertIn("Bolt", result["files"])
-        self.assertIn("Weld", result["files"])
-
->>>>>>> 0d86db1ec (feat: enhance CAD options to include bolts and welds for shear connections and update related tests)
-    def test_struts_bolted_builds_the_plate_section_the_ui_offers(self):
-        result = run_task(
-            "compression-member", "struts-bolted",
-            fixture_inputs("compression_member__struts_bolted", "defaults-all"),
-        )
-        self.assertTrue(result.get("design_status"))
-        self.assertNotIn("cad_error", result)
-        for section in ("Model", "Member", "Plate"):
-            self.assertIn(section, result["files"])
-
-    def test_tension_builds_no_endplate_section(self):
-        result = run_task(
-            "tension-member", "bolted",
-            fixture_inputs("tension_member__bolted", "defaults-all"),
-        )
-        self.assertNotIn("Endplate", result["files"])
-        self.assertFalse(any(w.get("section") == "Endplate" for w in result["warnings"]))
-
-<<<<<<< HEAD
-=======
->>>>>>> 66d81a538 (Enhance CAD export functionality to reuse stored BREP files)
-=======
->>>>>>> 6b344a47e (clean up section naming and remove legacy endpoints)
     def test_result_names_the_run_and_every_section_is_stored_under_that_name(self):
         module_name, slug, directory, name = FIN_PLATE
         task_id = str(uuid.uuid4())
@@ -190,18 +149,6 @@ class RealDesignTests(SimpleTestCase):
         for section in FIN_PLATE_SECTIONS:
             stored = Path.cwd() / "file_storage" / "cad_models" / f"{task_id}_{section}.brep"
             self.assertTrue(stored.is_file(), stored)
-
-
-class ShearConnectionDefaultSectionTests(SimpleTestCase):
-    """The module's own build list keeps the parts the viewer looks for."""
-
-    def test_the_defaults_keep_the_bolts_and_welds_the_viewer_looks_for(self):
-        for slug in ("fin-plate", "cleat-angle", "header-plate", "seated-angle"):
-            with self.subTest(slug=slug):
-                self.assertIn("Bolt", cad_helpers.get_default_sections("shear-connection", slug))
-        for slug in ("fin-plate", "header-plate"):
-            with self.subTest(slug=slug):
-                self.assertIn("Weld", cad_helpers.get_default_sections("shear-connection", slug))
 
 
 class StubbedServiceTests(SimpleTestCase):

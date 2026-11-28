@@ -242,20 +242,3 @@ This endpoint serves a CAD file a design run already wrote to `file_storage/cad_
 
 ### 5. On-Demand Export Checks (`POST /api/design/exportCad`)
 The export endpoint is a DRF view open to guests, so it uses the project's default anonymous and per-user throttles (a request over the limit gets `429 throttled`). Before any CAD is built it checks, in this order: the body is a JSON object; `module_id` is a known module (`unknown_module`); `format` is one of `step`, `iges`, `brep`, `stl`, `ifc` (`invalid_format`); `section` is a plain name (`invalid_section`; the module's adapter also rejects sections it cannot build); `input_values` is an object that passes the module's own `validate_input`, the same check the design endpoint runs (`missing_key`, `invalid_type`, `out_of_range`); and every material grade is known. A valid `request_id` selects the exact BREP written by that design run: existing BREP/STL files are served directly and other formats are converted from the BREP. Conversion failures return an error rather than silently rebuilding the CAD. If there is no matching stored BREP (for example, after the 24-hour cleanup), the endpoint falls back to generating the export from the supplied inputs. All errors use the standard format of section 2.3a of chapter 2. A successful request still returns the file as an attachment. The old unused `api/design/cad` route has been removed.
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 312a04f09 (docs(osdag): update project design and CAD architecture)
-
-### 6. Storage and Cleanup
-`generate_cad_models` writes `{request_id}_{section}.brep` plus a sibling `.stl` into `file_storage/cad_models/` for every requested section, and a `.parts.json` manifest for the merged `Model` section. The same `request_id` is returned in the unified design result and used by the export endpoints. `clean_temporary_files`, scheduled daily by Celery Beat, deletes CAD files and report folders older than 24 hours; converted export files are temporary and removed immediately after the response, while the stored BREP is kept.
-
-### 7. CAD Image Download
-File → **Save Cad Image** sets `screenshotTrigger`; `ScreenshotCapture` then calls `toBlob` on the live R3F canvas and offers PNG, JPEG, BMP or TIFF. No backend task runs and no geometry is rebuilt: the image is the already-rendered CAD viewport. The handler warns when the current design has no CAD model, so an unsafe design or a failed model cannot produce a blank image.
-
-Report generation has a separate server-side image path. It can use the report task's solved module for colored OpenCASCADE/Qt rendering. If that headless renderer fails, it reuses the existing `Model` STL or BREP from the report's CAD work (generating STL from BREP only if needed) and then tries VTK/Open3D fallbacks. This is report-image reuse, not a separate design calculation from the report task.
-<<<<<<< HEAD
-=======
->>>>>>> 66d81a538 (Enhance CAD export functionality to reuse stored BREP files)
-=======
->>>>>>> 312a04f09 (docs(osdag): update project design and CAD architecture)
