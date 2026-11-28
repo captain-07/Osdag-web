@@ -77,6 +77,15 @@ class CadExportValidationTest(APISimpleTestCase):
                 self.assertEqual(response.status_code, 400, response.content[:300])
                 self.assertIn("error", response.json())
 
+    def test_request_id_must_be_a_uuid_when_given(self):
+        for bad in ("../Model", "a/b", "abc", 5):
+            with self.subTest(request_id=bad):
+                response = self.post(
+                    module_id=FIN_PLATE, input_values=fin_plate_inputs(), format="step", request_id=bad,
+                )
+                self.assertEqual(response.status_code, 400, response.content[:300])
+                self.assertEqual(response.json()["error"]["code"], "invalid_request_id")
+
     def test_body_must_be_a_json_object(self):
         response = self.client.post(URL, data="not json", content_type="application/json")
         self.assert_error(response, 400)

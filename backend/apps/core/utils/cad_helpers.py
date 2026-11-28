@@ -1,6 +1,8 @@
 """
 CAD Generation Helper Functions
-Extracted from legacy cad_model_api.py for reuse in new module-based endpoints
+
+Builds every CAD section and the hover text from a design that has already been
+calculated, so the design is not calculated again for the 3D model.
 """
 import logging
 import os

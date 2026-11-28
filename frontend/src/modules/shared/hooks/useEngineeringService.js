@@ -107,12 +107,12 @@ export const useEngineeringService = () => {
   }, []);
 
   /**
-   * Export CAD in requested format using module inputs.
+   * Export CAD in requested format, reusing the design run's stored model when given.
    */
   const exportCADModel = useCallback(
-    async (moduleId, inputValues, format, section = "Model") => {
+    async (moduleId, inputValues, format, section = "Model", requestId = null) => {
       try {
-        return await dsExportCad(moduleId, inputValues, format, section);
+        return await dsExportCad(moduleId, inputValues, format, section, requestId);
       } catch (error) {
         return { success: false, error: error.message };
       }
