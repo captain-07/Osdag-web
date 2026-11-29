@@ -31,7 +31,7 @@ FLEXURE_REPORT_MODULE_ID_MAP = {
     "plate-girder": KEY_DISP_PLATE_GIRDER_WELDED,
 }
 
-# design/cad accept any registry-resolvable slug unless restricted — reuse the
+# design accepts any registry-resolvable slug unless restricted — reuse the
 # same allowlist options() already serves data for. FlexureMemberViewSet's
 # registered slugs already matched its options() allowlist exactly (the
 # positive counter-example the finding names), so this doesn't change

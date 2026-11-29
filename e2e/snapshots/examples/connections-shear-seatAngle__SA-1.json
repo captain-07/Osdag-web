@@ -32,6 +32,12 @@
       "Member.Supporting_Section.Designation": "PBP 400 X 230.9",
       "Member.Supporting_Section.Material": "E 250 (Fe 410 W)A",
       "Module": "Seated Angle Connection"
-    }
+    },
+    "sections": [
+      "Model",
+      "Beam",
+      "Column",
+      "SeatedAngle"
+    ]
   }
 }

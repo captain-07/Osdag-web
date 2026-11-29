@@ -33,7 +33,7 @@ export const columnColumnEndPlateConfig = {
   defaultProjectName: "Column Column End Plate Connection",
   designType: KEY_DISP_COLUMNENDPLATE,
   cameraKey: "ColumnColumnEndPlate",
-  cadOptions: ["Model", "Column", "EndPlate"],
+  cadOptions: ["Model", "Column", "Connector"],
   
   defaultInputs: {
     bolt_diameter: [],

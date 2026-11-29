@@ -97,6 +97,11 @@
       "Member.Designation": "UC 305 x 305 x 118",
       "Member.Material": "E 250 (Fe 410 W)A",
       "Module": "Column-to-Column Cover Plate Bolted Connection"
-    }
+    },
+    "sections": [
+      "Model",
+      "Column",
+      "CoverPlate"
+    ]
   }
 }

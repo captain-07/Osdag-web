@@ -29,7 +29,7 @@ import { loadStateFromOsi } from "../utils/osiLoader";
 import { getModuleDesignPref } from "../../registry";
 import { canOpenAdditionalInputs } from "../utils/designPrefOpenGuard";
 import { downloadCachedModelByFormat, downloadExportCadResponse, downloadCadSectionsAsStl } from "../utils/cadExport";
-import { KEY_DISP_SEATED_ANGLE, KEY_DISP_FINPLATE, KEY_DISP_CLEATANGLE, KEY_DISP_HEADERPLATE, KEY_DISP_BCENDPLATE } from "../../../constants/generated/coreKeys";
+import { KEY_DISP_SEATED_ANGLE, KEY_DISP_FINPLATE } from "../../../constants/generated/coreKeys";
 import { deleteAllCustomSections } from "../../../datasources/sectionsDataSource";
 import { openOsiFile } from "../../../datasources/userDataSource";
 import { useViewCamera } from "./cad";
@@ -619,30 +619,9 @@ export const EngineeringModule = ({
     position: cameraPos,
   } = cameraSettings;
 
-  // Determine view options based on module config
-  const getViewOptions = () => {
-    if (moduleConfig.cadOptions) {
-      return moduleConfig.cadOptions || ["Model", "Beam", "Connector"];
-    }
-
-    if (moduleConfig.cameraKey === KEY_DISP_FINPLATE) {
-      return ["Model", "Beam", "Column", "Plate"];
-    }
-    else if (moduleConfig.cameraKey === KEY_DISP_CLEATANGLE) {
-      return ["Model", "Beam", "Column", "CleatAngle"]; // FIXED: Use CleatAngle instead of Connector
-    }
-    else if (moduleConfig.cameraKey === KEY_DISP_HEADERPLATE) {
-      return ["Model", "Beam", "Column", "Plate"];
-    }
-    else if (moduleConfig.cameraKey === KEY_DISP_SEATED_ANGLE) {
-      return ["Model", "Beam", "Column", "SeatedAngle"]; // FIXED: Use SeatedAngle instead of Connector
-    }
-    else if (moduleConfig.cameraKey === KEY_DISP_BCENDPLATE) {
-      return ["Model", "Beam", "Column", "End Plate"];
-    }
-
-    return moduleConfig.cadOptions || ["Model", "Beam", "Connector"];
-  };
+  // Every module config declares its CAD sections; the same list is sent to the design
+  // endpoint, so there is no per-camera fallback list here to drift out of sync.
+  const getViewOptions = () => moduleConfig.cadOptions || ["Model"];
 
   const options = getViewOptions();
 

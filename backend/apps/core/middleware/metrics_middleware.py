@@ -61,7 +61,6 @@ def _get_write_api():
 _DESIGN_PATTERNS = [
     (re.compile(r"^/api/([^/]+)/([^/]+)/design"), "design_calculation"),
     (re.compile(r"^/api/tasks/([^/]+)/"),          "task_poll"),
-    (re.compile(r"^/api/design/cad"),               "cad_generation"),
     (re.compile(r"^/api/design/downloadCad"),       "cad_download"),
     (re.compile(r"^/api/projects/"),                "project_api"),
     (re.compile(r"^/api/report/"),                  "report_api"),

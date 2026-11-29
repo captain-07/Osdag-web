@@ -35,7 +35,7 @@ export const beamBeamEndPlateConfig = {
   defaultProjectName: "Beam Beam End Plate Connection",
   designType: KEY_DISP_BB_EP_SPLICE,
   cameraKey: KEY_DISP_BB_EP_SPLICE,
-  cadOptions: ["Model", "Beam", "EndPlate"],
+  cadOptions: ["Model", "Beam", "Connector"],
   
   defaultInputs: {
     bolt_diameter: [],

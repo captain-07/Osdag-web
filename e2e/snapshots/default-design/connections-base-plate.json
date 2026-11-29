@@ -73,6 +73,15 @@
       "Module": "Base Plate Connection",
       "Stiffener_Key.Material": "E 250 (Fe 410 W)A",
       "Weld.Type": "Fillet Weld"
-    }
+    },
+    "sections": [
+      "Model",
+      "Column",
+      "Plate",
+      "Welds",
+      "Bolts",
+      "Concrete",
+      "Grout"
+    ]
   }
 }

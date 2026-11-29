@@ -420,6 +420,9 @@
       "Member.Material": "E 250 (Fe 410 W)A",
       "Member.Profile": "Beams and Columns",
       "Module": "Flexural Members - Cantilever"
-    }
+    },
+    "sections": [
+      "Model"
+    ]
   }
 }

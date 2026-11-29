@@ -275,6 +275,11 @@
       "Member.Profile": "Angles",
       "Module": "Struts Bolted to End Gusset",
       "is_leg_loaded": "Yes"
-    }
+    },
+    "sections": [
+      "Model",
+      "Member",
+      "Plate"
+    ]
   }
 }

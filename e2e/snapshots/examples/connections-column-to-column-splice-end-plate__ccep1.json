@@ -81,6 +81,11 @@
       "Member.Supported_Section.Designation": "UC 203 x 203 x 60",
       "Module": "Column-to-Column End Plate Connection",
       "Weld.Type": "Groove Weld"
-    }
+    },
+    "sections": [
+      "Model",
+      "Column",
+      "Connector"
+    ]
   }
 }

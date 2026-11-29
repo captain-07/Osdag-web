@@ -75,6 +75,11 @@
       "Member.Supported_Section.Material": "E 250 (Fe 410 W)A",
       "Module": "Beam-to-Beam End Plate Connection",
       "Weld.Type": "Groove Weld"
-    }
+    },
+    "sections": [
+      "Model",
+      "Beam",
+      "Connector"
+    ]
   }
 }

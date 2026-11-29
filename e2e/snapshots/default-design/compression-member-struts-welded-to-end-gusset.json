@@ -212,6 +212,11 @@
       "Member.Material": "E 250 (Fe 410 W)A",
       "Member.Profile": "Angles",
       "Module": "Struts Welded to End Gusset"
-    }
+    },
+    "sections": [
+      "Model",
+      "Member",
+      "Plate"
+    ]
   }
 }

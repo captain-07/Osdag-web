@@ -256,9 +256,10 @@ export const useDesignSubmission = (service, moduleConfig) => {
     };
 
     try {
-      // One request calculates the design and builds its 3D model. The outputs can arrive
-      // first (onDesignReady); the final result always holds both.
+      // One request calculates the design and builds its 3D model. The config's cadOptions
+      // are sent as the sections to build, so the frontend list is the one that matters.
       const designResult = await service.createDesign(moduleConfig.designType, param, {
+        sections: moduleConfig.cadOptions,
         onDesignReady: (earlyBody) => {
           if (earlyBody?.success === false || !earlyBody?.data) return;
           showDesign(earlyBody);

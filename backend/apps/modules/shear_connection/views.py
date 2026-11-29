@@ -30,10 +30,10 @@ SHEAR_REPORT_MODULE_ID_MAP = {
     "seated-angle": KEY_DISP_SEATED_ANGLE,
 }
 
-# design/cad accept any registry-resolvable slug unless restricted — this is the
+# design accepts any registry-resolvable slug unless restricted — this is the
 # same set of slugs options() actually serves data for, reused here so a
 # submodule folder that exists on disk but was never wired into options()
-# can't be reached through design/cad either.
+# can't be reached through design either.
 SHEAR_CONNECTION_ALLOWED_SLUGS = frozenset(SHEAR_REPORT_MODULE_ID_MAP.keys())
 
 

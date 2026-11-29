@@ -31,7 +31,7 @@ COMPRESSION_REPORT_MODULE_ID_MAP = {
     "struts-welded": KEY_DISP_STRUT_WELDED_END_GUSSET,
 }
 
-# design/cad accept any registry-resolvable slug unless restricted — reuse the
+# design accepts any registry-resolvable slug unless restricted — reuse the
 # same allowlist options() already serves data for.
 COMPRESSION_MEMBER_ALLOWED_SLUGS = frozenset(COMPRESSION_REPORT_MODULE_ID_MAP.keys())
 

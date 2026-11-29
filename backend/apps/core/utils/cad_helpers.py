@@ -6,6 +6,7 @@ calculated, so the design is not calculated again for the 3D model.
 """
 import logging
 import os
+import re
 import uuid
 import base64
 import json as json_module
@@ -14,23 +15,48 @@ from osdag_core.Common import KEY_D, KEY_GRD
 
 logger = logging.getLogger(__name__)
 
+# Names sent by the frontend's `cadOptions`. Only plain section names are accepted; an
+# adapter still rejects any name it cannot build.
+SECTION_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 _-]{0,63}$")
+MAX_CAD_SECTIONS = 32
 
-# Sections to build for each module/submodule. Every name here must be one the module's
+
+def requested_sections(sections: Any) -> Optional[List[str]]:
+    """Normalize a client-supplied sections list, or None when there is no usable list.
+
+    The design request carries the module's `cadOptions` here, so the frontend list is what
+    decides which CAD sections get built. A malformed value falls back to the module's
+    defaults rather than being passed on to the CAD adapters.
+    """
+    if not isinstance(sections, list):
+        return None
+    cleaned = []
+    for item in sections[:MAX_CAD_SECTIONS]:
+        if not isinstance(item, str):
+            continue
+        name = item.strip()
+        if SECTION_NAME_PATTERN.fullmatch(name) and name not in cleaned:
+            cleaned.append(name)
+    return cleaned or None
+
+
+# Fallback sections for direct task calls that carry no client list. The live design path
+# uses the `sections` sent by the frontend. Every name here must be one the module's
 # create_cad_model accepts and can build.
 SECTION_MAPPINGS = {
     'shear-connection': {
-        'fin-plate': ['Model', 'Beam', 'Column', 'Plate', 'Bolt', 'Weld'],
-        'cleat-angle': ['Model', 'Beam', 'Column', 'cleatAngle', 'Bolt'],
-        'header-plate': ['Model', 'Beam', 'Column', 'Plate', 'Bolt', 'Weld'],
-        'seated-angle': ['Model', 'Beam', 'Column', 'SeatedAngle', 'Bolt'],
+        'fin-plate': ['Model', 'Beam', 'Column', 'Plate'],
+        'cleat-angle': ['Model', 'Beam', 'Column', 'cleatAngle'],
+        'header-plate': ['Model', 'Beam', 'Column', 'Plate'],
+        'seated-angle': ['Model', 'Beam', 'Column', 'SeatedAngle'],
     },
     'moment-connection': {
-        'beam-beam-cover-plate-bolted': ['Model', 'Beam', 'CoverPlate', 'Bolt'],
-        'beam-beam-cover-plate-welded': ['Model', 'Beam', 'Weld'],
-        'beam-beam-end-plate': ['Model', 'Beam', 'Connector', 'Bolt', 'Weld'],
-        'beam-column-end-plate': ['Model', 'Beam', 'Column', 'Connector', 'Bolt', 'Weld'],
-        'column-column-cover-plate-bolted': ['Model', 'Column', 'CoverPlate', 'Bolt'],
-        'column-column-cover-plate-welded': ['Model', 'Column', 'CoverPlate', 'Weld'],
+        'beam-beam-cover-plate-bolted': ['Model', 'Beam', 'CoverPlate'],
+        'beam-beam-cover-plate-welded': ['Model', 'Beam', 'CoverPlate'],
+        'beam-beam-end-plate': ['Model', 'Beam', 'Connector'],
+        'beam-column-end-plate': ['Model', 'Beam', 'Column', 'Connector'],
+        'column-column-cover-plate-bolted': ['Model', 'Column', 'CoverPlate'],
+        'column-column-cover-plate-welded': ['Model', 'Column', 'CoverPlate'],
         'column-column-end-plate': ['Model', 'Column', 'Connector'],
     },
     'simple-connection': {
@@ -44,8 +70,8 @@ SECTION_MAPPINGS = {
         'welded': ['Model', 'Member', 'Plate'],
     },
     'flexure-member': {
-        'simply-supported-beam': ['Model', 'Beam'],
-        'on-cantilever': ['Model', 'Beam'],
+        'simply-supported-beam': ['Model'],
+        'on-cantilever': ['Model'],
         'purlin': ['Model'],
         'plate-girder': ['Model', 'Web', 'Top Flange', 'Bottom Flange', 'Stiffeners'],
     },
@@ -53,7 +79,7 @@ SECTION_MAPPINGS = {
         'base-plate': ['Model', 'Column', 'Plate', 'Welds', 'Bolts', 'Concrete', 'Grout'],
     },
     'compression-member': {
-        'struts-bolted': ['Model', 'Member'],
+        'struts-bolted': ['Model', 'Member', 'Plate'],
         'struts-welded': ['Model', 'Member', 'Plate'],
         'axially-loaded-column': ['Model'],
     },

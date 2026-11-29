@@ -71,6 +71,11 @@
         0
       ],
       "type": "Fillet Weld"
-    }
+    },
+    "sections": [
+      "Model",
+      "Column",
+      "CoverPlate"
+    ]
   }
 }

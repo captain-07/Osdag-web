@@ -45,13 +45,17 @@ export async function fetchOutputLayout(moduleKey) {
  * `onDesignReady(body)` is called with the calculated design (same shape as `body`, no 3D
  * model yet) as soon as it is ready, if the client is connected in time. The returned
  * `body` always has everything.
+ *
+ * `sections` is the module config's `cadOptions`: the CAD sections the design task builds.
  */
-export async function createDesign(moduleKey, inputs, { onDesignReady } = {}) {
+export async function createDesign(moduleKey, inputs, { onDesignReady, sections } = {}) {
   const slug = getModuleSlug(moduleKey);
   const url = MODULES.design(slug);
+  const payload = { inputs };
+  if (sections) payload.sections = sections;
   const res = await apiClient(url, {
     method: "POST",
-    body: JSON.stringify({ inputs }),
+    body: JSON.stringify(payload),
   });
   
   if (res.status === 202) {

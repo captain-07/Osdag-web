@@ -39,6 +39,13 @@
       "Web.Thickness": [
         "20"
       ]
-    }
+    },
+    "sections": [
+      "Model",
+      "Web",
+      "Top Flange",
+      "Bottom Flange",
+      "Stiffeners"
+    ]
   }
 }

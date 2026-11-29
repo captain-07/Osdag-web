@@ -45,7 +45,7 @@ class BaseModuleRegistry:
         auto_discover() registers every folder under submodules/, so a
         submodule that exists on disk but was never wired into options()
         (dead, orphaned, or simply not ready) would otherwise still be
-        reachable via design/cad. Returns None if slug isn't allowed, whether
+        reachable via design. Returns None if slug isn't allowed, whether
         or not it happens to be registered.
         """
         if slug not in allowed_slugs:
