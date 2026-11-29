@@ -32,7 +32,6 @@ import { useDesignReport } from "./useDesignReport";
  * @param {Array} moduleConfig.selectionConfig - Selection configuration array
  * @param {Function} moduleConfig.validateInputs - Input validation function
  * @param {Function} moduleConfig.buildSubmissionParams - Parameter building function
- * @param {number|null} projectId - Current project ID (optional)
  * 
  * @returns {Object} State and action functions
  * @returns {Array} returns.beamList - List of beam sections
@@ -168,8 +167,6 @@ export const useEngineeringModule = (moduleConfig) => {
     const mergedInputs = { ...inputs, ...(designPrefOverrides || {}) };
     await submitDesign({
       inputs: mergedInputs,
-      dockInputs: inputs,
-      designPrefOverrides,
       selectionStates,
       allSelected,
       moduleData,

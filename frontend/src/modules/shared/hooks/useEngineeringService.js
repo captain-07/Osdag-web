@@ -147,30 +147,6 @@ export const useEngineeringService = () => {
     }
   }, [apiCall]);
 
-  /**
-   * Update project
-   * @param {number} projectId - Project ID
-   * @param {Object} data - Project data to update
-   * @returns {Promise<{success: boolean, error?: string}>}
-   */
-  const updateProject = useCallback(async (projectId, data) => {
-    try {
-      const response = await apiCall(`api/projects/${projectId}/`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      });
-
-      const result = await response.json();
-      if (result.success) {
-        return { success: true };
-      } else {
-        return { success: false, error: result.error || 'Failed to update project' };
-      }
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  }, [apiCall]);
-
   // ===================================================================
   // 5. OSI FILES - OSI file generation
   // ===================================================================
@@ -303,7 +279,6 @@ export const useEngineeringService = () => {
 
     // Projects
     getProject,
-    updateProject,
 
     // OSI Files
     saveOSIFromInputs,

@@ -43,6 +43,19 @@ describe("createDesign", () => {
     await createDesign(MODULE_KEY, INPUTS);
     expect(JSON.parse(apiClient.mock.calls[0][1].body)).toEqual({ inputs: INPUTS });
   });
+
+  it("sends the project id alongside the inputs when given", async () => {
+    await createDesign(MODULE_KEY, INPUTS, { project_id: 5 });
+    expect(JSON.parse(apiClient.mock.calls[0][1].body)).toEqual({
+      inputs: INPUTS,
+      project_id: 5,
+    });
+  });
+
+  it("omits the project id for an unsaved design", async () => {
+    await createDesign(MODULE_KEY, INPUTS, { project_id: null });
+    expect(JSON.parse(apiClient.mock.calls[0][1].body)).toEqual({ inputs: INPUTS });
+  });
 });
 
 describe("module CAD sections", () => {

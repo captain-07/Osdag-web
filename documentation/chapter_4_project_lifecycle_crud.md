@@ -68,20 +68,14 @@ Project management endpoints are implemented in [project_api.py](../backend/apps
 
 ---
 
-## 4.3 Client-Side Autosave Lifecycle
+## 4.3 Save on Design Submission
 
-Osdag-Web implements an automated calculation-autosave flow within the [useDesignSubmission.js](../frontend/src/modules/shared/hooks/useDesignSubmission.js) frontend hook:
+The design request itself persists the project inputs; the browser no longer waits before saving:
 
-1. **Input Submission:** User fills inputs and triggers calculations.
-2. **Success Capture:** Once the Celery worker replies with a successful design output, the hook checks for the existence of `projectId` in the URL params.
-3. **API Autosave Trigger:** If a project ID is present, the hook immediately dispatches a background PUT request to `/api/projects/<id>/` using [useEngineeringService.js](../frontend/src/modules/shared/hooks/useEngineeringService.js):
-   ```javascript
-   await service.updateProject(projectId, {
-     inputs_json: toDesignDictionary({ moduleConfig, inputs, allSelected, contextData, extraState, designPrefOverrides }),
-     outputs_json: designBody.data,
-   });
-   ```
-4. **Synchronization:** This ensures that whenever a calculation executes, the latest parameters and successful designs are instantly updated in PostgreSQL.
+1. **Input Submission:** `useDesignSubmission` reads the active project's id from the route and passes it as `project_id` on the design request, alongside the core-keyed `inputs` built by `buildSubmissionParams`.
+2. **Backend Save:** `trigger_async_design` checks the id, then [module_helpers.py](../backend/apps/core/utils/module_helpers.py) calls `save_to_project(project_id, user_email, inputs)` **before** queueing the Celery task. The save writes only `inputs_json` and verifies ownership with `Project.objects.get(id=..., user_email=...)`.
+3. **Failure Handling:** A malformed id is a 400, an unknown project or one owned by another user is a 404, and a signed-in user with no email is a 403 — none of these enqueue a design. Guests never save; their design requests simply omit `project_id`.
+4. **No Client Timer:** There is no delayed `updateProject` PUT and no unmount flush. Browser navigation cannot lose inputs because the save happened when the design was submitted. `outputs_json` is no longer written by the design flow.
 
 ---
 
@@ -98,7 +92,7 @@ Osdag-Web implements an automated calculation-autosave flow within the [useDesig
 
 ### 2. High DB Write Volume on Auto-save (Resolved)
 * **The Problem:** Saving the entire JSON payload to the database on *every* successful calculation execution can result in massive database write volumes under heavy user activity.
-* **Resolution:** Implemented a debounced saving mechanism (5-second delay) in the `useDesignSubmission` submission pipeline hook. A React ref-backed timer ensures that successive calculation runs cancel any pending database writes and reschedule a single consolidated write. To prevent data loss when navigating away or unmounting the designer view, an unmount lifecycle cleanup effect triggers an immediate synchronous write of any pending changes.
+* **Resolution:** The 5-second debounced frontend PUT and its unmount flush were removed. The backend now writes only the core-keyed `inputs_json` once, synchronously, as part of design submission (see section 4.3), and rejects invalid or unauthorized project ids before a task is queued.
 
 ### 3. Legacy & Unimplemented Database Schema Fields (Resolved)
 * **Unused `Design` Model:** Removed the legacy `Design` table, model mappings in models and admin, and serializer definitions.
