@@ -129,24 +129,9 @@ Project management endpoints are implemented in [project_api.py](../backend/apps
 The design request itself persists the project inputs; the browser no longer waits before saving:
 
 1. **Input Submission:** `useDesignSubmission` reads the active project's id from the route and passes it as `project_id` on the design request, alongside the core-keyed `inputs` built by `buildSubmissionParams`.
-<<<<<<< HEAD
-<<<<<<< HEAD
-2. **Backend Save:** `trigger_async_design` validates the id and calls `handle_design_request`, which invokes `save_to_project(project_id, user_email, inputs)` in [module_helpers.py](../backend/apps/core/utils/module_helpers.py) **before** queueing the Celery task. The save writes only `inputs_json` and verifies ownership with `Project.objects.get(id=..., user_email=...)`.
-3. **Failure Handling:** A malformed id is a 400, an unknown project or one owned by another user is a 404, and a signed-in user with no email is a 403 — none of these enqueue a design. For a guest request, `handle_design_request` does not save and `trigger_async_design` clears the project id before task arguments are created.
-4. **No Client Timer:** There is no delayed `updateProject` PUT and no unmount flush. Browser navigation cannot lose inputs because the save happened when the design was submitted. Results are returned by design execution and are not written to the project.
-=======
 2. **Backend Save:** `trigger_async_design` checks the id, then [module_helpers.py](../backend/apps/core/utils/module_helpers.py) calls `save_to_project(project_id, user_email, inputs)` **before** queueing the Celery task. The save writes only `inputs_json` and verifies ownership with `Project.objects.get(id=..., user_email=...)`.
 3. **Failure Handling:** A malformed id is a 400, an unknown project or one owned by another user is a 404, and a signed-in user with no email is a 403 — none of these enqueue a design. Guests never save; their design requests simply omit `project_id`.
-<<<<<<< HEAD
 4. **No Client Timer:** There is no delayed `updateProject` PUT and no unmount flush. Browser navigation cannot lose inputs because the save happened when the design was submitted. `outputs_json` is no longer written by the design flow.
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
-=======
-2. **Backend Save:** `trigger_async_design` validates the id and calls `handle_design_request`, which invokes `save_to_project(project_id, user_email, inputs)` in [module_helpers.py](../backend/apps/core/utils/module_helpers.py) **before** queueing the Celery task. The save writes only `inputs_json` and verifies ownership with `Project.objects.get(id=..., user_email=...)`.
-3. **Failure Handling:** A malformed id is a 400, an unknown project or one owned by another user is a 404, and a signed-in user with no email is a 403 — none of these enqueue a design. For a guest request, `handle_design_request` does not save and `trigger_async_design` clears the project id before task arguments are created.
->>>>>>> 312a04f09 (docs(osdag): update project design and CAD architecture)
-4. **No Client Timer:** There is no delayed `updateProject` PUT and no unmount flush. Browser navigation cannot lose inputs because the save happened when the design was submitted. Results are returned by design execution and are not written to the project.
->>>>>>> 8ce57ffc2 (refactor: remove legacy OsiFile and saved outputs)
 
 ---
 

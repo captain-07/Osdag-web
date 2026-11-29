@@ -153,25 +153,6 @@ export const useEngineeringService = () => {
     }
   }, [apiCall]);
 
-
-<<<<<<< HEAD
-      const result = await response.json();
-      if (result.success) {
-        return { success: true };
-      } else {
-        return { success: false, error: result.error || 'Failed to update project' };
-      }
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  }, [apiCall]);
-
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 2efbeba13 (fix: resolve merge conflicts and clean up documentation and code structure)
   // ===================================================================
   // 5. OSI FILES - OSI file generation
   // ===================================================================

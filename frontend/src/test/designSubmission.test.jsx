@@ -219,22 +219,6 @@ describe("a safe design", () => {
     expect(updateProject).not.toHaveBeenCalled();
   });
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
-  it("also reads a project id the page still holds in ?projectId=", async () => {
-    const createDesign = vi.fn(async () => ok(safeBody()));
-    const view = setup({ createDesign }, { queryProjectId: "7" });
-    await view.submit();
-    expect(createDesign.mock.calls[0][2].project_id).toBe(7);
-  });
-
-<<<<<<< HEAD
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
   it("sends no project id for an unsaved design", async () => {
     const createDesign = vi.fn(async () => ok(safeBody()));
     const view = setup({ createDesign });

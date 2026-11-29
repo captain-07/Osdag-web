@@ -1,26 +1,6 @@
 import { useState } from "react";
-<<<<<<< HEAD
-<<<<<<< HEAD
-import { useLocation, useParams } from "react-router";
-import { message } from "antd";
-<<<<<<< HEAD
-<<<<<<< HEAD
-import { toDesignDictionary } from "../utils/osiSave";
-import { mapServerFieldErrors } from "../utils/fieldErrors";
-import { validateFormFields } from "../utils/validation";
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
 import { useParams } from "react-router";
-=======
-import { useLocation, useParams } from "react-router";
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
 import { message } from "antd";
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
-import { mapServerFieldErrors } from "../utils/fieldErrors";
-import { validateFormFields } from "../utils/validation";
->>>>>>> 2efbeba13 (fix: resolve merge conflicts and clean up documentation and code structure)
 
 /**
  * Status state machine types
@@ -68,9 +48,6 @@ export const useDesignSubmission = (service, moduleConfig) => {
 <<<<<<< HEAD
 =======
   const projectId = params.projectId ? parseInt(params.projectId, 10) : null;
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
   const [designData, setDesignData] = useState({});
   const [designLogs, setDesignLogs] = useState([]);
   const [cadModelPaths, setCadModelPaths] = useState({});
@@ -98,57 +75,6 @@ export const useDesignSubmission = (service, moduleConfig) => {
     error: null
   });
 
-  // Errors tied to a form field ({ field: message }) and to Additional Inputs rows
-  // ([{ coreKey, field, message, tabId }]); the page shows them next to the inputs.
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [prefErrors, setPrefErrors] = useState([]);
-
-  const clearFieldErrors = () => {
-    setFieldErrors({});
-    setPrefErrors([]);
-  };
-
-  const clearFieldError = (field) => {
-    setFieldErrors((prev) => {
-      if (!(field in prev)) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
-  };
-
-  // Shows errors that are all tied to a field: next to the field, plus one toast.
-  const showFieldErrors = (errors, toast, prefRows = []) => {
-    setFieldErrors(errors);
-    setPrefErrors(prefRows);
-    setStatus({ step: DESIGN_STATUS.IDLE, message: '', error: null });
-    setLoading(false);
-    message.error(toast);
-  };
-<<<<<<< HEAD
-
-  // Cleanup/Flush pending save on unmount
-  useEffect(() => {
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-      if (pendingSaveRef.current && projectId && service.updateProject) {
-        service.updateProject(projectId, pendingSaveRef.current).catch(err => {
-          if (import.meta.env.DEV) {
-            console.error('[useDesignSubmission] Failed to save outputs on unmount:', err);
-          }
-        });
-      }
-    };
-  }, [projectId, service]);
-
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 2efbeba13 (fix: resolve merge conflicts and clean up documentation and code structure)
   const submitDesign = async ({
     inputs,
     selectionStates,
@@ -266,6 +192,8 @@ export const useDesignSubmission = (service, moduleConfig) => {
       // are sent as the sections to build, so the frontend list is the one that matters.
       const designResult = await service.createDesign(moduleConfig.designType, param, {
         sections: moduleConfig.cadOptions,
+        // The backend saves the submitted inputs for an owned project; no delayed client save.
+        ...(projectId ? { project_id: projectId } : {}),
         onDesignReady: (earlyBody) => {
           if (earlyBody?.success === false || !earlyBody?.data) return;
           showDesign(earlyBody);

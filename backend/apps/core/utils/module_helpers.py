@@ -201,32 +201,6 @@ def trigger_async_design(module_name: str, submodule_slug: str, ServiceClass, re
     project_id, project_error = _project_id_response(request.data.get('project_id'))
     if project_error is not None:
         return project_error
-<<<<<<< HEAD
-
-    # The frontend sends its `cadOptions` as `sections`; these decide which CAD parts the
-    # single design+CAD task builds. Reject a malformed list here, not inside the task.
-    raw_sections = request.data.get('sections')
-    sections = None
-    if raw_sections is not None:
-        if (
-            not isinstance(raw_sections, list)
-            or not raw_sections
-            or len(raw_sections) > MAX_CAD_SECTIONS
-            or any(
-                not isinstance(item, str) or not SECTION_NAME_PATTERN.fullmatch(item.strip())
-                for item in raw_sections
-            )
-        ):
-            return error_response(
-                'bad_request',
-                'sections must be a list of CAD section names',
-                status.HTTP_400_BAD_REQUEST,
-                fields={'sections': 'Expected a non-empty list of section names'},
-                success=False,
-            )
-        sections = requested_sections(raw_sections)
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
 
     # The frontend sends its `cadOptions` as `sections`; these decide which CAD parts the
     # single design+CAD task builds. Reject a malformed list here, not inside the task.
