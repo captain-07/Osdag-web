@@ -46,42 +46,13 @@ export async function fetchOutputLayout(moduleKey) {
  * model yet) as soon as it is ready, if the client is connected in time. The returned
  * `body` always has everything.
  *
-<<<<<<< HEAD
  * `sections` is the module config's `cadOptions`: the CAD sections the design task builds.
-<<<<<<< HEAD
-<<<<<<< HEAD
- * `project_id` is the saved project whose inputs the backend should update on submission.
- */
-export async function createDesign(moduleKey, inputs, { onDesignReady, sections, project_id } = {}) {
-=======
  */
 export async function createDesign(moduleKey, inputs, { onDesignReady, sections } = {}) {
->>>>>>> 6b344a47e (clean up section naming and remove legacy endpoints)
-=======
- * `project_id` is the saved project whose inputs the backend should update on submission.
- */
-export async function createDesign(moduleKey, inputs, { onDesignReady, sections, project_id } = {}) {
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
   const slug = getModuleSlug(moduleKey);
   const url = MODULES.design(slug);
   const payload = { inputs };
   if (sections) payload.sections = sections;
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
- * `project_id` is the saved project whose inputs the backend should update on submission.
- */
-export async function createDesign(moduleKey, inputs, { onDesignReady, project_id } = {}) {
-  const slug = getModuleSlug(moduleKey);
-  const url = MODULES.design(slug);
-  const payload = { inputs };
->>>>>>> 14b91af6b (Refactor CAD generation process and update related documentation)
-  if (project_id != null) payload.project_id = project_id;
-=======
->>>>>>> 6b344a47e (clean up section naming and remove legacy endpoints)
-=======
-  if (project_id != null) payload.project_id = project_id;
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
   const res = await apiClient(url, {
     method: "POST",
     body: JSON.stringify(payload),

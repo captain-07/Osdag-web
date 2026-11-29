@@ -99,13 +99,13 @@ The scene filters which parts display using `createViewMapper` declared in [view
 
 ## 9.4 Module-Specific CAD Option Specifications
 
-Each engineering module registers its CAD view buttons in `cadOptions` in the module config. That array only drives the viewer's checkboxes; it is not sent on the design request. The backend owns the build list in `SECTION_MAPPINGS` ([cad_helpers.py](../backend/apps/core/utils/cad_helpers.py)), and every name there must be one the module's adapter accepts and can build. The two lists differ on purpose: `Bolt` and `Weld` have no button, and the views pull them in through `viewMappings.js`. The shear adapters write no parts manifest, so their build lists name `Bolt` and `Weld` too; the viewer skips the merged `Model` mesh whenever named parts exist, and a part that was not built never reaches it. The moment, tension, simple-connection and strut adapters deliver those loose parts through the `Model` parts manifest, so their build lists stay at the structural parts. `cadOptions` uses display names (`CleatAngle`, `EndPlate` in older configs), while `viewMappings.js` bridges them to the backend names (`cleatAngle`, `Connector`). `cadSectionContract.test.js` checks that every part a module's views map to is in its build list or comes from the manifest.
+Each engineering module registers its CAD sections in `cadOptions` in the module config. The same array drives the viewer checkboxes and is sent as `sections` on the design request, so the CAD parts that get built are the parts the UI offers. Backend names are used verbatim (for example `Connector` for an end plate and `cleatAngle` for a cleat angle); `get_default_sections` is a fallback only for task calls that carry no list.
 
 | Module Category | Engineering Module | CAD Option Selection List (`cadOptions`) |
 | :--- | :--- | :--- |
 | **Shear Connections** | Fin Plate | `["Model", "Beam", "Column", "Plate"]` |
 | | End Plate | `["Model", "Beam", "Column", "Plate"]` |
-| | Cleat Angle | `["Model", "Beam", "Column", "CleatAngle"]` |
+| | Cleat Angle | `["Model", "Beam", "Column", "cleatAngle"]` |
 | | Seated Angle | `["Model", "Beam", "Column", "SeatedAngle"]` |
 | **Moment Connections** | Beam-to-Column End Plate | `["Model", "Beam", "Column", "Connector"]` |
 | | Beam-to-Beam End Plate | `["Model", "Beam", "Connector"]` |
