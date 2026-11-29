@@ -47,12 +47,14 @@ export async function fetchOutputLayout(moduleKey) {
  * `body` always has everything.
  *
  * `sections` is the module config's `cadOptions`: the CAD sections the design task builds.
+ * `project_id` is the saved project whose inputs the backend should update on submission.
  */
-export async function createDesign(moduleKey, inputs, { onDesignReady, sections } = {}) {
+export async function createDesign(moduleKey, inputs, { onDesignReady, sections, project_id } = {}) {
   const slug = getModuleSlug(moduleKey);
   const url = MODULES.design(slug);
   const payload = { inputs };
   if (sections) payload.sections = sections;
+  if (project_id != null) payload.project_id = project_id;
   const res = await apiClient(url, {
     method: "POST",
     body: JSON.stringify(payload),

@@ -206,30 +206,23 @@ describe("a safe design", () => {
     expect(view.result.current.output).not.toBeNull();
   });
 
-  it("saves a project's outputs five seconds after a safe design, and only the latest", async () => {
+  it("sends the active project's id with the design request, without a delayed save", async () => {
     vi.useFakeTimers();
+    const createDesign = vi.fn(async () => ok(safeBody()));
     const updateProject = vi.fn(async () => ({}));
-    const view = setup({ createDesign: async () => ok(safeBody()), updateProject }, { projectId: "5" });
+    const view = setup({ createDesign, updateProject }, { projectId: "5" });
     await view.submit();
-    expect(updateProject).not.toHaveBeenCalled();
-    await act(async () => { await vi.advanceTimersByTimeAsync(4900); });
-    expect(updateProject).not.toHaveBeenCalled();
-    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
-    expect(updateProject).toHaveBeenCalledTimes(1);
-    expect(updateProject.mock.calls[0][0]).toBe(5);
-    expect(updateProject.mock.calls[0][1].outputs_json).toBe(DATA);
-    expect(updateProject.mock.calls[0][1].inputs_json).toBeTruthy();
-  });
-
-  it("saves nothing for an unsafe design, or when there is no project", async () => {
-    vi.useFakeTimers();
-    const updateProject = vi.fn(async () => ({}));
-    const unsafe = setup({ createDesign: async () => ok(safeBody({ design_status: false })), updateProject }, { projectId: "5" });
-    await unsafe.submit();
-    const noProject = setup({ createDesign: async () => ok(safeBody()), updateProject });
-    await noProject.submit();
+    expect(createDesign.mock.calls[0][2].project_id).toBe(5);
+    // The backend saves the inputs; the browser never PUTs the project after a design.
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
     expect(updateProject).not.toHaveBeenCalled();
+  });
+
+  it("sends no project id for an unsaved design", async () => {
+    const createDesign = vi.fn(async () => ok(safeBody()));
+    const view = setup({ createDesign });
+    await view.submit();
+    expect(createDesign.mock.calls[0][2]).not.toHaveProperty("project_id");
   });
 });
 

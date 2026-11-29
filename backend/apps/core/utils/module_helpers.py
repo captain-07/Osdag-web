@@ -126,19 +126,24 @@ def handle_design_request(
             context['project_result'] = {
                 'saved': False,
                 'project_id': project_id,
-                'error': 'Guest users cannot save to projects'
+                'error': 'Guest users cannot save to projects',
+                'error_code': 'guest_not_allowed',
             }
         elif user_email:
-            context['project_result'] = save_to_project(
+            result = save_to_project(
                 project_id=project_id,
                 user_email=user_email,
                 inputs=inputs,
             )
+            if result.get('error') == 'Project not found or access denied':
+                result['error_code'] = 'not_found'
+            context['project_result'] = result
         else:
             context['project_result'] = {
                 'saved': False,
                 'project_id': project_id,
-                'error': 'User email not found'
+                'error': 'User email not found',
+                'error_code': 'permission_denied',
             }
     
     return context
@@ -161,6 +166,29 @@ def _unknown_material_response(inputs, user_id):
     return None
 
 
+def _project_id_response(raw_project_id):
+    """Normalize a design request's project id, or return a 400 for a malformed one."""
+    if raw_project_id is None:
+        return None, None
+    if isinstance(raw_project_id, bool):
+        value = None
+    elif isinstance(raw_project_id, int):
+        value = raw_project_id
+    elif isinstance(raw_project_id, str) and raw_project_id.strip().isdigit():
+        value = int(raw_project_id.strip())
+    else:
+        value = None
+    if value is None or value <= 0:
+        return None, error_response(
+            'bad_request',
+            'project_id must be a positive integer',
+            status.HTTP_400_BAD_REQUEST,
+            fields={'project_id': 'Expected a positive integer project id'},
+            success=False,
+        )
+    return value, None
+
+
 def trigger_async_design(module_name: str, submodule_slug: str, ServiceClass, request) -> Response:
     """
     Triggers asynchronous design calculations using Celery.
@@ -169,8 +197,10 @@ def trigger_async_design(module_name: str, submodule_slug: str, ServiceClass, re
         return error_response('submodule_not_found', f'Sub-module {submodule_slug} not found', 404)
 
     inputs = request.data.get('inputs', request.data)
-    project_id = request.data.get('project_id')
     user_id = user_id_from_request(request)
+    project_id, project_error = _project_id_response(request.data.get('project_id'))
+    if project_error is not None:
+        return project_error
 
     # The frontend sends its `cadOptions` as `sections`; these decide which CAD parts the
     # single design+CAD task builds. Reject a malformed list here, not inside the task.
@@ -212,7 +242,22 @@ def trigger_async_design(module_name: str, submodule_slug: str, ServiceClass, re
         submodule_slug=submodule_slug,
         module_name=module_name
     )
-    
+
+    # An owned project must exist before the task is queued. A guest's project id is ignored
+    # above (it never reaches save_to_project), so guest designs still work.
+    project_result = context.get('project_result') or {}
+    error_code = project_result.get('error_code')
+    if error_code == 'not_found':
+        return error_response(
+            'not_found', 'Project not found or access denied',
+            status.HTTP_404_NOT_FOUND, success=False,
+        )
+    if error_code == 'permission_denied':
+        return error_response(
+            'permission_denied', project_result.get('error') or 'You cannot save to this project',
+            status.HTTP_403_FORBIDDEN, success=False,
+        )
+
     task = run_design_calculation_task.delay(
         module_name=module_name,
         submodule_slug=submodule_slug,

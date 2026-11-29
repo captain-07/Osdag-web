@@ -153,6 +153,7 @@ export const useEngineeringService = () => {
     }
   }, [apiCall]);
 
+<<<<<<< HEAD
   /**
    * Update project
    * @param {number} projectId - Project ID
@@ -177,6 +178,8 @@ export const useEngineeringService = () => {
     }
   }, [apiCall]);
 
+=======
+>>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
   // ===================================================================
   // 5. OSI FILES - OSI file generation
   // ===================================================================
@@ -309,7 +312,6 @@ export const useEngineeringService = () => {
 
     // Projects
     getProject,
-    updateProject,
 
     // OSI Files
     saveOSIFromInputs,

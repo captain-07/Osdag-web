@@ -1,9 +1,12 @@
-import { useEffect, useState, useRef } from "react";
+import { useState } from "react";
 import { useParams } from "react-router";
 import { message } from "antd";
+<<<<<<< HEAD
 import { toDesignDictionary } from "../utils/osiSave";
 import { mapServerFieldErrors } from "../utils/fieldErrors";
 import { validateFormFields } from "../utils/validation";
+=======
+>>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
 
 /**
  * Status state machine types
@@ -35,9 +38,6 @@ export const DESIGN_STATUS = {
 export const useDesignSubmission = (service, moduleConfig) => {
   const params = useParams();
   const projectId = params.projectId ? parseInt(params.projectId, 10) : null;
-  /// TODO: verify if this flow is ok or we need to add a save project and not auto save
-  const saveTimeoutRef = useRef(null);
-  const pendingSaveRef = useRef(null);
   const [designData, setDesignData] = useState({});
   const [designLogs, setDesignLogs] = useState([]);
   const [cadModelPaths, setCadModelPaths] = useState({});
@@ -65,6 +65,7 @@ export const useDesignSubmission = (service, moduleConfig) => {
     error: null
   });
 
+<<<<<<< HEAD
   // Errors tied to a form field ({ field: message }) and to Additional Inputs rows
   // ([{ coreKey, field, message, tabId }]); the page shows them next to the inputs.
   const [fieldErrors, setFieldErrors] = useState({});
@@ -109,10 +110,10 @@ export const useDesignSubmission = (service, moduleConfig) => {
     };
   }, [projectId, service]);
 
+=======
+>>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
   const submitDesign = async ({
     inputs,
-    dockInputs = null,
-    designPrefOverrides = null,
     selectionStates,
     allSelected,
     moduleData,
@@ -186,8 +187,8 @@ export const useDesignSubmission = (service, moduleConfig) => {
     });
     setLoading(true);
 
-    // Shows the calculated design and queues its project save. Runs for the early
-    // "design ready" message and again for the final result; the second call does nothing.
+    // Shows the calculated design. Runs for the early "design ready" message and again
+    // for the final result; the second call does nothing.
     let designShown = false;
     const showDesign = (designBody) => {
       if (designShown) return;
@@ -216,38 +217,6 @@ export const useDesignSubmission = (service, moduleConfig) => {
         return;
       }
 
-      if (projectId && service.updateProject) {
-        if (saveTimeoutRef.current) {
-          clearTimeout(saveTimeoutRef.current);
-        }
-
-        const savePayload = {
-          inputs_json: toDesignDictionary({
-            moduleConfig,
-            inputs: dockInputs || inputs,
-            allSelected,
-            contextData: lists,
-            extraState,
-            designPrefOverrides,
-          }),
-          outputs_json: designBody.data,
-        };
-        pendingSaveRef.current = savePayload;
-
-        saveTimeoutRef.current = setTimeout(async () => {
-          try {
-            await service.updateProject(projectId, savePayload);
-            pendingSaveRef.current = null;
-          } catch (err) {
-            if (import.meta.env.DEV) {
-              console.error('[useDesignSubmission] Failed to save outputs (debounced):', err);
-            }
-          } finally {
-            saveTimeoutRef.current = null;
-          }
-        }, 5000);
-      }
-
       setStatus({
         step: DESIGN_STATUS.CAD_GENERATING,
         message: 'Building 3D model...',
@@ -260,6 +229,8 @@ export const useDesignSubmission = (service, moduleConfig) => {
       // are sent as the sections to build, so the frontend list is the one that matters.
       const designResult = await service.createDesign(moduleConfig.designType, param, {
         sections: moduleConfig.cadOptions,
+        // The backend saves the submitted inputs for an owned project; no delayed client save.
+        ...(projectId ? { project_id: projectId } : {}),
         onDesignReady: (earlyBody) => {
           if (earlyBody?.success === false || !earlyBody?.data) return;
           showDesign(earlyBody);
