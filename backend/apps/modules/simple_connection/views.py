@@ -32,7 +32,7 @@ SIMPLE_CONNECTION_REPORT_MODULE_ID_MAP = {
     "lap-joint-welded": KEY_DISP_LAPJOINTWELDED,
 }
 
-# design/cad accept any registry-resolvable slug unless restricted — reuse the
+# design accepts any registry-resolvable slug unless restricted — reuse the
 # same allowlist options() already serves data for.
 SIMPLE_CONNECTION_ALLOWED_SLUGS = frozenset(SIMPLE_CONNECTION_REPORT_MODULE_ID_MAP.keys())
 

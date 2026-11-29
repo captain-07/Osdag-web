@@ -33,7 +33,7 @@ export const cleatAngleConfig = {
   sessionName: KEY_DISP_CLEATANGLE,
   designType: KEY_DISP_CLEATANGLE,
   cameraKey: "CleatAngle",
-  cadOptions: ["Model", "Beam", "Column", "CleatAngle"],
+  cadOptions: ["Model", "Beam", "Column", "cleatAngle"],
 
   defaultInputs: {
     // See finPlateConfig.js's identical comment on why this stays hardcoded

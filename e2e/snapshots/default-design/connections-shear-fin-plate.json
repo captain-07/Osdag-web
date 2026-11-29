@@ -73,6 +73,12 @@
       "Member.Supporting_Section.Designation": "HB 150",
       "Member.Supporting_Section.Material": "E 165 (Fe 290)",
       "Module": "Fin Plate Connection"
-    }
+    },
+    "sections": [
+      "Model",
+      "Beam",
+      "Column",
+      "Plate"
+    ]
   }
 }

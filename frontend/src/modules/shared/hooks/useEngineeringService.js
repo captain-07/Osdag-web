@@ -76,6 +76,7 @@ export const useEngineeringService = () => {
    * @param {string} moduleKey - Module identifier
    * @param {Object} inputs - Design input values
    * @param {Object} options - Optional parameters
+   * @param {string[]} options.sections - CAD sections to build (the module's `cadOptions`)
    * @param {Function} options.onDesignReady - Called with the calculated design as soon as it
    *   is ready, before the 3D model is built
    * @returns {Promise<{status: number, body: Object}>} body holds the design and its 3D model

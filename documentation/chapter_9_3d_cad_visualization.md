@@ -80,17 +80,17 @@ The scene filters which parts display using `createViewMapper` declared in [view
 
 ## 9.4 Module-Specific CAD Option Specifications
 
-Each engineering module registers dynamic view options defining which tabs are displayed on the R3F canvas controls. These options are configured within each module's configuration schemas:
+Each engineering module registers its CAD sections in `cadOptions` in the module config. The same array drives the viewer checkboxes and is sent as `sections` on the design request, so the CAD parts that get built are the parts the UI offers. Backend names are used verbatim (for example `Connector` for an end plate and `cleatAngle` for a cleat angle); `get_default_sections` is a fallback only for task calls that carry no list.
 
 | Module Category | Engineering Module | CAD Option Selection List (`cadOptions`) |
 | :--- | :--- | :--- |
 | **Shear Connections** | Fin Plate | `["Model", "Beam", "Column", "Plate"]` |
 | | End Plate | `["Model", "Beam", "Column", "Plate"]` |
-| | Cleat Angle | `["Model", "Beam", "Column", "CleatAngle"]` |
+| | Cleat Angle | `["Model", "Beam", "Column", "cleatAngle"]` |
 | | Seated Angle | `["Model", "Beam", "Column", "SeatedAngle"]` |
-| **Moment Connections** | Beam-to-Column End Plate | `["Model", "Beam", "Column", "EndPlate"]` |
-| | Beam-to-Beam End Plate | `["Model", "Beam", "EndPlate"]` |
-| | Column-to-Column End Plate | `["Model", "Column", "EndPlate"]` |
+| **Moment Connections** | Beam-to-Column End Plate | `["Model", "Beam", "Column", "Connector"]` |
+| | Beam-to-Beam End Plate | `["Model", "Beam", "Connector"]` |
+| | Column-to-Column End Plate | `["Model", "Column", "Connector"]` |
 | | Column Cover Plate (Bolted) | `["Model", "Column", "CoverPlate"]` |
 | | Column Cover Plate (Welded) | `["Model", "Column", "CoverPlate"]` |
 | | Beam Cover Plate (Bolted) | `["Model", "Beam", "CoverPlate"]` |
@@ -101,13 +101,13 @@ Each engineering module registers dynamic view options defining which tabs are d
 | | Butt Joint (Welded) | `["Model", "Plate 1", "Plate 2", "Cover Plate", "Welds"]` |
 | **Tension Members** | Bolted to End Connection | `["Model", "Member", "Plate"]` |
 | | Welded to End Connection | `["Model", "Member", "Plate"]` |
-| **Compression Members**| Compression Member (General) | `["Model", "Member"]` |
-| | Struts (Bolted) | `["Model", "Member", "Plate"]` |
+| **Compression Members**| Struts (Bolted) | `["Model", "Member", "Plate"]` |
 | | Struts (Welded) | `["Model", "Member", "Plate"]` |
 | | Axially Loaded Column | `["Model"]` |
 | **Flexural Members** | Simply Supported Beam | `["Model"]` |
 | | Cantilever Beam | `["Model"]` |
-| | Purlin | `["Model", "Beam"]` |
+| | Purlin (hidden in the registry) | `["Model"]` |
+| | Plate Girder | `["Model", "Web", "Top Flange", "Bottom Flange", "Stiffeners"]` |
 | **Base Plate** | Base Plate Connection | `["Model", "Column", "Plate", "Welds", "Bolts", "Concrete", "Grout"]` |
 
 ---

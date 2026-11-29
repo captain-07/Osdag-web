@@ -421,6 +421,9 @@
       "Member.Profile": "Beams and Columns",
       "Module": "Columns with known support conditions",
       "Optimum.Para": "Utilization Ratio"
-    }
+    },
+    "sections": [
+      "Model"
+    ]
   }
 }

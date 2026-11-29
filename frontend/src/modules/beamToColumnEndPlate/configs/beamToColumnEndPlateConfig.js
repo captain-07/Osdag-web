@@ -36,7 +36,7 @@ export const beamToColumnEndPlateConfig = {
   sessionName: "Beam to Column End Plate Connection",
   designType: KEY_DISP_BCENDPLATE,
   cameraKey: KEY_DISP_BCENDPLATE,
-  cadOptions: ["Model", "Beam", "Column", "EndPlate"],
+  cadOptions: ["Model", "Beam", "Column", "Connector"],
   
   defaultInputs: {
     bolt_diameter: [],

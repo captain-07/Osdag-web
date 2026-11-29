@@ -12,6 +12,8 @@ const DEFAULT_VIEW_MAPPINGS = {
   "Plate": ["Plate", "Bolt", "Bolts", "Connector"],
   "Connector": ["Connector", "cleatAngle", "SeatedAngle", "EndPlate", "Bolt", "Bolts", "Weld", "Welds"],
   "CleatAngle": ["cleatAngle", "Bolt", "Bolts"],
+  // The cleat-angle config uses the backend's spelling as its section key.
+  "cleatAngle": ["cleatAngle", "Bolt", "Bolts"],
   "SeatedAngle": ["SeatedAngle", "Bolt", "Bolts"],
   "EndPlate": ["EndPlate", "Connector", "Bolt", "Bolts", "Weld", "Welds"],
   "Member": ["Member"],

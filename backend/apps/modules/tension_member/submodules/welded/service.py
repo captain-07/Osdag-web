@@ -67,7 +67,7 @@ class WeldedTensionMemberService:
         
         Args:
             inputs: Dictionary of input parameters
-            section: Section to generate ('Model', 'Member', 'Plate', 'Endplate')
+            section: Section to generate ('Model', 'Member', 'Plate', 'Connector')
             session: Session identifier for file naming
             module: Solved module instance to build from; when omitted the design is recalculated
             

@@ -35,7 +35,7 @@ MOMENT_REPORT_MODULE_ID_MAP = {
     "column-column-end-plate": KEY_DISP_COLUMNENDPLATE,
 }
 
-# design/cad accept any registry-resolvable slug unless restricted — reuse the
+# design accepts any registry-resolvable slug unless restricted — reuse the
 # same allowlist options() already serves data for (see shear_connection for
 # the same pattern and why it matters).
 MOMENT_CONNECTION_ALLOWED_SLUGS = frozenset(MOMENT_REPORT_MODULE_ID_MAP.keys())

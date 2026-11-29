@@ -16,7 +16,7 @@ export const purlinConfig = {
   sessionName: "Purlin Design",
   designType: KEY_DISP_FLEXURE4,
   cameraKey: "FlexuralMember",
-  cadOptions: ["Model", "Beam"],
+  cadOptions: ["Model"],
 
   // ------------------ DEFAULT INPUTS ------------------
   defaultInputs: {

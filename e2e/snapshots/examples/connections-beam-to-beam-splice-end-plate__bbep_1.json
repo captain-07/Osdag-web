@@ -55,6 +55,11 @@
       "Weld.Fab": "Shop Weld",
       "Weld.Material_Grade_OverWrite": "410",
       "Weld.Type": "Groove Weld"
-    }
+    },
+    "sections": [
+      "Model",
+      "Beam",
+      "Connector"
+    ]
   }
 }

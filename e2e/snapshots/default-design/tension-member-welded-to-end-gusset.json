@@ -236,6 +236,11 @@
       "Member.Material": "E 250 (Fe 410 W)A",
       "Member.Profile": "Back to Back Angles",
       "Module": "Tension Member Design - Welded to End Gusset"
-    }
+    },
+    "sections": [
+      "Model",
+      "Member",
+      "Plate"
+    ]
   }
 }

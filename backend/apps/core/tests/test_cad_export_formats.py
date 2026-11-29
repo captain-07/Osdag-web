@@ -101,7 +101,7 @@ class CadExportReuseTest(SimpleTestCase):
 
     def test_step_is_converted_from_the_stored_brep_without_building_the_design_again(self):
         result = self.design()
-        self.assertEqual(set(result["files"]), {"Model", "Beam", "Column", "Plate", "Bolt", "Weld"})
+        self.assertEqual(set(result["files"]), {"Model", "Beam", "Column", "Plate"})
 
         with mock.patch(
             "apps.core.module_finder.ModuleApiAdapter.create_cad_model",

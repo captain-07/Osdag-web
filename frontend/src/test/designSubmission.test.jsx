@@ -100,6 +100,7 @@ describe("a safe design", () => {
     expect(createDesign).toHaveBeenCalledTimes(1);
     const [designType, params, options] = createDesign.mock.calls[0];
     expect(designType).toBe(finPlate.config.designType);
+    expect(options.sections).toEqual(finPlate.config.cadOptions);
     const state = caseState(finPlate, "customized");
     expect(params).toEqual(finPlate.config.buildSubmissionParams(state.inputs, state.allSelected, LISTS, state.extraState));
     expect(typeof options.onDesignReady).toBe("function");

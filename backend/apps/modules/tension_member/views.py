@@ -25,7 +25,7 @@ TENSION_REPORT_MODULE_ID_MAP = {
     "welded": KEY_DISP_TENSION_WELDED,
 }
 
-# design/cad accept any registry-resolvable slug unless restricted — reuse the
+# design accepts any registry-resolvable slug unless restricted — reuse the
 # same allowlist options() already serves data for.
 TENSION_MEMBER_ALLOWED_SLUGS = frozenset(TENSION_REPORT_MODULE_ID_MAP.keys())
 

@@ -68,13 +68,14 @@ def run_design_calculation_task(self, module_name, submodule_slug, inputs, proje
 
         if safe:
             _publish_design_ready(self.request.id, result)        # outputs go out first
+            sections = requested_sections(request_sections) or get_default_sections(...)
             cad = generate_cad_models(ServiceClass, inputs, module=solver,
-                                      sections=get_default_sections(...), session_id=self.request.id)
+                                      sections=sections, session_id=self.request.id)
             result.update(files=cad["files"], hover_dict=cad["hover_dict"], warnings=cad["warnings"])
     return result
 ```
 
-**One task for design and 3D model.** `run_design_calculation_task` calculates the design once and builds every CAD section and the hover text from the solved module it recorded, as the desktop app does with its `main` object. The result holds the outputs, logs and `design_status` plus `files`, `hover_dict` and `warnings` (empty for an unsafe or failed design, which builds no CAD). If building the model raises, the design results are still returned with a `cad_error` string. There is no separate CAD task or `/cad/` endpoint.
+**One task for design and 3D model.** `run_design_calculation_task` calculates the design once and builds every CAD section and the hover text from the solved module it recorded, as the desktop app does with its `main` object. The `sections` field of the design request carries the frontend module config's `cadOptions`; `trigger_async_design` validates it and the task uses it for generation. `get_default_sections` remains only as a fallback for task calls without that field. The result holds the outputs, logs and `design_status` plus `files`, `hover_dict` and `warnings` (empty for an unsafe or failed design, which builds no CAD). If building the model raises, the design results are still returned with a `cad_error` string. There is no separate CAD task or `/cad/` endpoint.
 
 * **The solved module.** `WebMainRegistry` records every `Main` constructed while `calculate` runs. `_solved_module` takes the last recorded one that has a `design_status`. Moment connection services used to build a throwaway module before `generate_output` built the real one; that extra solve was removed so each module solves once.
 * **Sharing one module.** `create_cad_model(input_values, section, session, export_formats=None, module=None)` in each adapter, and `get_cad_model(inputs, section, session, module=None)` in each service, build from `module` when it is given and recalculate with `create_from_input` when it is not (report images and CAD export still do). The sections read the shared module without changing the geometry: STL output of every section was identical to the old one-module-per-section output.

@@ -46,6 +46,13 @@
       "Plate1Thickness": "8",
       "Plate2Thickness": "8",
       "PlateWidth": "200"
-    }
+    },
+    "sections": [
+      "Model",
+      "Plate 1",
+      "Plate 2",
+      "Cover Plate",
+      "Bolts"
+    ]
   }
 }
