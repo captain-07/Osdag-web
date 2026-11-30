@@ -632,6 +632,11 @@ export const EngineeringModule = ({
   const options = getViewOptions();
 
   const triggerScreenshotCapture = () => {
+    const hasModel = renderBoolean && cadModelPaths && Object.keys(cadModelPaths).length > 0;
+    if (!hasModel) {
+      message.warning("No CAD image available. Run design first to generate the 3D model.");
+      return;
+    }
     setScreenshotTrigger(true);
   };
 
@@ -804,8 +809,8 @@ export const EngineeringModule = ({
       return;
     }
     if (name === "Save 3D Model") {
-      const hasModelOrOutput = !!output || (cadModelPaths && Object.keys(cadModelPaths).length > 0);
-      if (!hasModelOrOutput) {
+      const hasModel = cadModelPaths && Object.keys(cadModelPaths).length > 0;
+      if (!hasModel) {
         message.warning("No 3D model available. Run design first to enable Save 3D Model.");
         return;
       }
@@ -829,6 +834,10 @@ export const EngineeringModule = ({
       });
     }
     if (name === "Download Outputs CSV" || name === "Save Outputs (.csv)") {
+      if (!rawCsvData || Object.keys(rawCsvData).length === 0) {
+        message.warning("No design outputs available. Run the design first.");
+        return;
+      }
       const moduleId = moduleConfig?.designType || inputs?.module || moduleConfig?.cameraKey || KEY_DISP_SEATED_ANGLE;
       const inputsDict = moduleConfig.buildSubmissionParams(inputs, allSelected, contextData || {}, extraState || {});
       return downloadRawOutputsCsv({

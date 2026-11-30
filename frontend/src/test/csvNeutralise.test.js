@@ -99,4 +99,29 @@ describe("grouped CSV downloads", () => {
     const csv = await lastCsv();
     expect(csv).toBe("'=k,'-x,'+o,'@y\r\nload,-3,out,-4.5");
   });
+
+  it("raw outputs CSV carries the unified result's module values", async () => {
+    downloadRawOutputsCsv({
+      inputsDict: { "Bolt.Diameter": ["20"] },
+      rawCsvData: {
+        "Bolt.Diameter": ["20"],
+        "Bolt.Grade": ["8.8"],
+        "Utilization": 0.72,
+        "Member.Material": "E 250 (Fe 410 W)A",
+      },
+    });
+    const csv = await lastCsv();
+    expect(csv).toContain("Bolt.Diameter,20,Bolt.Diameter,20");
+    expect(csv).toContain("Bolt.Grade,8.8");
+    expect(csv).toContain("Utilization,0.72");
+    expect(csv).toContain("Member.Material,E 250 (Fe 410 W)A");
+  });
+
+  it("raw outputs CSV reports missing design outputs instead of writing an empty file", () => {
+    triggerBrowserDownload.mockClear();
+    const result = downloadRawOutputsCsv({ inputsDict: { load: 3 }, rawCsvData: {} });
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/Run the design first/);
+    expect(triggerBrowserDownload).not.toHaveBeenCalled();
+  });
 });

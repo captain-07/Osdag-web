@@ -137,8 +137,8 @@ export const useEngineeringShortcuts = ({
       {
         combos: SHORTCUT_ACTION_BY_ID["eng.model.save3d"]?.shortcuts,
         handler: () => {
-          const hasModelOrOutput = !!output || (cadModelPaths && Object.keys(cadModelPaths).length > 0);
-          if (!hasModelOrOutput) {
+          const hasModel = cadModelPaths && Object.keys(cadModelPaths).length > 0;
+          if (!hasModel) {
             message.warning("No 3D model available. Run design first to enable Save 3D Model.");
             return;
           }

@@ -212,6 +212,10 @@ export function downloadRawOutputsCsv({
   // eslint-disable-next-line no-restricted-syntax -- file name, not a key
   filename = "Outputs.csv",
 }) {
+  if (!rawCsvData || Object.keys(rawCsvData).length === 0) {
+    return { success: false, error: "No design outputs available. Run the design first." };
+  }
+
   const inputEntries = Object.entries(inputsDict || {});
   const outputEntries = Object.entries(rawCsvData || {});
   const rowCount = Math.max(inputEntries.length, outputEntries.length);
