@@ -6,24 +6,43 @@ Osdag-Web features an interactive 3D CAD scene renderer that allows developers a
 
 ## 9.1 Three.js & React Three Fiber (R3F) Integration
 
+```mermaid
+sequenceDiagram
+    participant UI as Design submission
+    participant T as run_design_calculation_task
+    participant S as solved Osdag module
+    participant CAD as CAD helper / adapter
+    participant WS as React Three Fiber viewer
+
+    UI->>T: inputs + cadOptions
+    T->>S: solve once
+    alt safe design
+        T->>CAD: build each requested section from S
+        CAD-->>T: BREP/STL files, parts and hover data
+        T-->>WS: final result plus base64 STL/parts
+    else unsafe or failed
+        T-->>WS: outputs/logs, empty CAD data
+    end
+```
+
 The CAD visualization workspace is structured as a declarative Three.js canvas shell. The core renderer layout is declared in [CadScene.jsx](../frontend/src/modules/shared/components/cad/CadScene.jsx):
 
 ```mermaid
 graph TD
     Canvas[R3F Canvas] --> SceneGroup[CadScene Group]
+    Canvas --> Controls[OrbitControls]
     SceneGroup --> Lights[Ambient & Directional Lights]
     SceneGroup --> ViewCube[geo-mpy ViewCube]
     SceneGroup --> ModelGroup[Model Parent Group]
     ModelGroup --> SceneMgr[SceneManager]
-    SceneGroup --> Controls[OrbitControls]
 ```
 
 ### 1. Viewport & Lighting
 * **Lighting Rig**: The scene uses an ambient light source (`ambientLight` with intensity `1.0`) combined with two directional lights (a key light at `[10, 10, 10]` with intensity `1.0` and a secondary fill light at `[-10, 10, -10]` with intensity `0.4`).
-* **Camera Controls**: Navigational orbit interactions are handled via the `<OrbitControls>` wrapper. A custom viewport `<ViewCube>` is placed in the top-right corner to allow axis-aligned alignment and focus snaps.
+* **Camera Controls**: Navigational orbit interactions are handled via the `<OrbitControls>` wrapper. A `<ViewCube>` component is available, but the current scene disables its pan/rotate/zoom controls; axis snaps are driven by the `cad-camera-action` events below.
 
 ### 2. Camera Action Dispatcher
-The camera responds to global window-level `cad-camera-action` events to support programmatic controls (such as toolbars or sidebar shortcuts):
+The camera responds to document-level `cad-camera-action` events to support programmatic controls (such as toolbars or sidebar shortcuts):
 * **Zoom actions**: Programmatically dolly camera offsets via `controls.dollyIn()` and `controls.dollyOut()`.
 * **Pan actions**: Shift the camera target and position coordinate vectors along local vertical or horizontal axes.
 * **Rotation lock**: Toggle the `<OrbitControls>` `autoRotate` property.
@@ -36,7 +55,7 @@ The camera responds to global window-level `cad-camera-action` events to support
 The rendering pipeline is orchestrated by [SceneManager.jsx](../frontend/src/modules/shared/components/cad/SceneManager.jsx), which serves as the loading and caching boundary for geometry models.
 
 ### 1. Base64 STL & Text OBJ File Parsing
-The backend computational engine outputs 3D models as base64-encoded binary STL formats or plain text OBJ models. They arrive in the design result (`files`, with `hover_dict`): the design task builds every section from the module it just solved, so no second request or second calculation is made for the model (see [Chapter 2, section 2.3](./chapter_2_backend_architecture.md)). Sections are written to `file_storage/cad_models/{task_id}_{section}.brep/.stl` and read back into the result by `generate_cad_models` in `apps/core/utils/cad_helpers.py`. 
+The design task returns each built section as a base64 data URI of its binary STL file, falling back to BREP when no STL exists. These arrive in the design result (`files`, with `hover_dict`): the design task builds every section from the module it just solved, so no second request or second calculation is made for the model (see [Chapter 2, section 2.3](./chapter_2_backend_architecture.md)). Sections are written to `file_storage/cad_models/{task_id}_{section}.brep/.stl` and read back into the result by `generate_cad_models` in `apps/core/utils/cad_helpers.py`. 
 * **STL Loading**: The `STLLoader` parses raw binary ArrayBuffers reconstituted from incoming base64 data:
   ```javascript
   const base64 = dataUrl.split(',')[1];
@@ -45,7 +64,7 @@ The backend computational engine outputs 3D models as base64-encoded binary STL 
   const geometry = stlLoader.parse(arrayBuffer);
   const mesh = new THREE.Mesh(geometry);
   ```
-* **OBJ Loading**: Text representations containing vertex (`v `) and face (`f `) specifications are processed statelessly by `OBJLoader.parse(dataUrl)`.
+* **OBJ Loading**: `OBJLoader.parse` can still process text OBJ data containing vertex (`v `) and face (`f `) lines, but the current design result does not produce OBJ sections; OBJ is only a download format served from stored files.
 
 ### 2. Geometry Lifecycle & Memory Disposal
 To prevent GPU memory leaks when changing connection parameters or swapping active modules, `SceneManager` registers a cleanup hook. On unmount or model refresh:
@@ -134,7 +153,7 @@ State-modifying events (hover updates) are split to bypass React's virtual DOM r
 * **Coordinate Pointer Tracking (`onPointerMove`)**: Continuously monitors the cursor's coordinates to position the hover tooltip. Because pointer coordinate updates do *not* require updates to R3F node geometries, this tracking is decoupled from React's state triggers to prevent unnecessary rendering passes.
 
 ### 3. Material Memoization
-The `meshPhongMaterial` is memoized and attaches declaratively. Standard mesh updates (such as hovering, opacity shifts, or selections) swap active materials or adjust parameters rather than rebuilding materials from scratch.
+The `meshPhongMaterial` is memoized from its colour, hover flags and `materialProps`; it is recreated only when one of those dependencies changes, not on every scene render.
 
 ---
 
@@ -144,9 +163,11 @@ When a pointer hovers over a component part, the system translates the raycasted
 
 ```mermaid
 graph TD
-    HoverEvent[onPointerMove] --> MeshName[Read mesh.name: Connector]
-    MeshName --> AliasResolution[Apply PART_ALIASES: Connector -> Plate]
-    AliasResolution --> KeyLookup[Lookup hoverDict: hoverDict['Plate']]
+    MeshName[Read mesh.name] --> ExactLookup[Exact / lowercase / capitalised / singular-plural lookup]
+    ExactLookup --> AliasResolution[If unresolved, apply PART_ALIASES]
+    AliasResolution --> ResolvedLabel[resolvedLabel memo in SmartPart]
+    ResolvedLabel --> HoverEvent[onPointerMove forwards the label]
+    HoverEvent --> KeyLookup[Lookup hoverDict: label]
     KeyLookup --> DisplayTooltip[Trigger onHover: display dimensions]
 ```
 
@@ -174,12 +195,12 @@ During the architectural review of the 3D rendering pipeline, the following item
 ### 1. WebGL Context Loss Recovery (Resolved)
 * **The Problem:** The React Three Fiber canvas context did not register listeners for `webglcontextlost` events. If a user's system ran out of GPU memory or woke up from system sleep, the 3D canvas would crash and show a black frame.
 * **The Risk:** Once crashed, the renderer would remain broken until the user manually refreshed the entire webpage, potentially losing current form inputs or calculated logs.
-* **Resolution:** Added a native `webglcontextlost` event listener in the `onCreated` callback of the R3F `<Canvas>` in [CadViewer.jsx](../frontend/src/modules/shared/components/CadViewer.jsx#L49-L60). When triggered, it calls `event.preventDefault()` to allow context recovery and increments a state-driven key `canvasKey` on the Canvas component to force-re-mount a clean WebGLRenderer instance automatically.
+* **Resolution:** Added a native `webglcontextlost` event listener in the `onCreated` callback of the R3F `<Canvas>` in [CadViewer.jsx](../frontend/src/modules/shared/components/CadViewer.jsx). When triggered, it calls `event.preventDefault()` to allow context recovery and increments a state-driven key `canvasKey` on the Canvas component to force-re-mount a clean WebGLRenderer instance automatically.
 
 ### 2. Pointer Event Race Hazards (Resolved)
 * **The Problem:** In `SceneManager.jsx`, the hover exit function `handlePartHoverEnd` was checked using a simple state variable match: `if (hoveredMeshId === meshId)`.
 * **The Risk:** If a user moved their mouse rapidly across multiple components, pointer-out events could be processed out of order or fire with stale closures. This caused the hovered state to become locked on a specific part even after the mouse had moved away.
-* **Resolution:** Implemented the "latest ref" pattern by tracking the current hover mesh ID inside a `hoveredMeshIdRef` in [SceneManager.jsx](../frontend/src/modules/shared/components/cad/SceneManager.jsx#L28-L30). [handlePartHover](file:///home/abhijith/coding/osdag/Osdag-web/frontend/src/modules/shared/components/cad/SceneManager.jsx#L181-L186) and [handlePartHoverEnd](file:///home/abhijith/coding/osdag/Osdag-web/frontend/src/modules/shared/components/cad/SceneManager.jsx#L188-L194) now read and write to this ref synchronously. Since the callback only reads from the ref, it does not suffer from stale React state closures during rapid pointer actions.
+* **Resolution:** Implemented the "latest ref" pattern by tracking the current hover mesh ID inside a `hoveredMeshIdRef` in [SceneManager.jsx](../frontend/src/modules/shared/components/cad/SceneManager.jsx). `handlePartHover` and `handlePartHoverEnd` now read and write to this ref synchronously. Since the callback only reads from the ref, it does not suffer from stale React state closures during rapid pointer actions.
 
 ---
 
@@ -221,3 +242,11 @@ This endpoint serves a CAD file a design run already wrote to `file_storage/cad_
 
 ### 5. On-Demand Export Checks (`POST /api/design/exportCad`)
 The export endpoint is a DRF view open to guests, so it uses the project's default anonymous and per-user throttles (a request over the limit gets `429 throttled`). Before any CAD is built it checks, in this order: the body is a JSON object; `module_id` is a known module (`unknown_module`); `format` is one of `step`, `iges`, `brep`, `stl`, `ifc` (`invalid_format`); `section` is a plain name (`invalid_section`; the module's adapter also rejects sections it cannot build); `input_values` is an object that passes the module's own `validate_input`, the same check the design endpoint runs (`missing_key`, `invalid_type`, `out_of_range`); and every material grade is known. A valid `request_id` selects the exact BREP written by that design run: existing BREP/STL files are served directly and other formats are converted from the BREP. Conversion failures return an error rather than silently rebuilding the CAD. If there is no matching stored BREP (for example, after the 24-hour cleanup), the endpoint falls back to generating the export from the supplied inputs. All errors use the standard format of section 2.3a of chapter 2. A successful request still returns the file as an attachment. The old unused `api/design/cad` route has been removed.
+
+### 6. Storage and Cleanup
+`generate_cad_models` writes `{request_id}_{section}.brep` plus a sibling `.stl` into `file_storage/cad_models/` for every requested section, and a `.parts.json` manifest for the merged `Model` section. The same `request_id` is returned in the unified design result and used by the export endpoints. `clean_temporary_files`, scheduled daily by Celery Beat, deletes CAD files and report folders older than 24 hours; converted export files are temporary and removed immediately after the response, while the stored BREP is kept.
+
+### 7. CAD Image Download
+File → **Save Cad Image** sets `screenshotTrigger`; `ScreenshotCapture` then calls `toBlob` on the live R3F canvas and offers PNG, JPEG, BMP or TIFF. No backend task runs and no geometry is rebuilt: the image is the already-rendered CAD viewport. The handler warns when the current design has no CAD model, so an unsafe design or a failed model cannot produce a blank image.
+
+Report generation has a separate server-side image path. It can use the report task's solved module for colored OpenCASCADE/Qt rendering. If that headless renderer fails, it reuses the existing `Model` STL or BREP from the report's CAD work (generating STL from BREP only if needed) and then tries VTK/Open3D fallbacks. This is report-image reuse, not a separate design calculation from the report task.
