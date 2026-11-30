@@ -56,8 +56,8 @@ To encourage immediate engineering exploration, Osdag-Web implements a zero-barr
 | **Sign-In Required** | No (Anonymous sessions) | Yes (Firebase authenticated token) |
 | **Project CRUD** | Disabled | Fully Enabled (saved in PostgreSQL) |
 | **Calculations / CAD** | Fully Enabled (Celery) | Fully Enabled (Celery) |
-| **OSI Save Format** | Client-side Base64 Download | Saved to DB (`OsiFile` model) & local download |
-| **OSI Import** | File upload parsed in-memory | Project loaded from DB or direct upload |
+| **OSI Save Format** | Generated from current inputs and downloaded locally | Generated from current or saved project inputs and downloaded locally |
+| **OSI Import** | File upload parsed in-memory | File upload parsed in-memory; saved projects load their stored inputs |
 | **Custom Materials** | Unavailable | Saved in `CustomMaterials` DB table |
 
 ---
@@ -76,7 +76,7 @@ To encourage immediate engineering exploration, Osdag-Web implements a zero-barr
 * **The Problem:** Previously, the `SaveOsiFromInputs` endpoint bypassed email verification checks when the `inline` flag was set to `True`, allowing authenticated users with unverified emails to generate OSI base64 content. Other endpoints like project listing, individual project deletion, and CAD calculations also lacked strict email verification checks for authenticated callers.
 * **Resolution:** 
   - Implemented the `IsEmailVerifiedIfAuthenticated` permission class as the `DEFAULT_PERMISSION_CLASSES` in `settings.py` to globally secure all endpoints. Guest requests are permitted, but any authenticated request immediately checks and requires `request.email_verified` to be `True`.
-  - Applied `IsEmailVerified` to user-centric views (`ProjectAPI`, `ProjectDetailAPI`, `ProjectByNameAPI`, `OpenOsiById`, and `ProjectOsiDownload`) to guarantee authenticated and verified access.
+  - Applied `IsEmailVerified` to user-centric views (`ProjectAPI`, `ProjectDetailAPI`, `ProjectByNameAPI`, and `ProjectOsiDownload`) to guarantee authenticated and verified access.
   - Removed redundant manual checks from individual view method bodies, relying on DRF's declarative permission lifecycle instead.
 
 ### 4. Cache Invalidation on Immediate Email Verification (Accepted Risk / Client Mitigation)

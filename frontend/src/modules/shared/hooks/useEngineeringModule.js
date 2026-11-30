@@ -88,7 +88,6 @@ export const useEngineeringModule = (moduleConfig) => {
     clearDesignResults: clearDesignResultsState,
     screenshotTrigger,
     setScreenshotTrigger,
-    loadSavedOutputs,
     loadOutputs,
     loadCadModel,
   } = useDesignSubmission(service, moduleConfig);
@@ -305,7 +304,6 @@ export const useEngineeringModule = (moduleConfig) => {
       performReset,
       saveOutput,
       clearDesignResults,
-      loadSavedOutputs,
       loadOutputs,
       loadCadModel,
       service,

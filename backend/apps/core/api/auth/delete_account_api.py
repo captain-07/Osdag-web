@@ -1,12 +1,11 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated
 from apps.core.permissions import IsEmailVerified
-from django.utils import timezone
-from django.db import transaction, IntegrityError
+from django.db import transaction
 from django.contrib.auth.models import User
-from apps.core.models import UserAccount, Project, OsiFile
+from apps.core.models import Project
 from firebase_admin import auth as firebase_auth
 import logging
 from apps.core.utils.api_errors import error_response, internal_error_response
@@ -31,12 +30,11 @@ class DeleteAccountAPIView(APIView):
         except Exception as fe:
             logger.warning(f"Firebase delete failed/skipped for {uid}: {fe}")
 
-        # 2. Hard delete user's projects, OSI files, and Django user record
+        # 2. Hard delete user's projects and Django user record
         try:
             with transaction.atomic():
                 if user_email:
                     Project.objects.filter(user_email=user_email).delete()
-                    OsiFile.objects.filter(owner_email=user_email).delete()
                 user.delete()
 
             logger.info(f"Successfully deleted Django user account and all associated data for {user_email} (UID: {uid})")

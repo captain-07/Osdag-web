@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from apps.core import consumers, signals, tasks, views
 from apps.core.api.design import report_customization_api as report_api
-from apps.core.models import OsiFile, Project
+from apps.core.models import Project
 from apps.core.tests.auth_utils import authenticated_as
 from apps.core.utils import cad_helpers, module_helpers
 from apps.core.utils.api_errors import INTERNAL_ERROR_MESSAGE, failure_result
@@ -108,12 +108,6 @@ def test_open_osi_upload_gives_a_fixed_message_for_a_bad_file(content):
     assert error["code"] == "invalid_osi"
     assert error["message"] in ("Malformed OSI file", "Module missing in OSI")
     assert "unclosed" not in json.dumps(response.json())
-
-
-def test_open_osi_by_id_hides_an_internal_failure(api, caplog):
-    with patch.object(OsiFile.objects, "get", boom):
-        response = api.get("/api/open-osi/1/")
-    assert_generic(response, caplog)
 
 
 def test_project_osi_download_hides_an_internal_failure(api, caplog):

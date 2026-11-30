@@ -29,7 +29,6 @@ class MyDataTests(TestCase):
             module="Shear Connection",
             submodule="Fin Plate Connection",
             inputs_json={"material": "Fe 410"},
-            outputs_json={"status": "pass"},
             user_email="test@example.com"
         )
         # Create a custom material

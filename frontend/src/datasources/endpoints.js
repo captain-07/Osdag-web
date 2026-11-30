@@ -18,7 +18,6 @@ export const PROJECTS = {
 export const OSI = {
   saveFromInputs: `${API_PREFIX}save-osi-from-inputs/`, // POST
   openUpload: `${API_PREFIX}open-osi/`, // POST (multipart)
-  openById: (id) => `${API_PREFIX}open-osi/${id}/`, // GET
 };
 
 // ----------------------

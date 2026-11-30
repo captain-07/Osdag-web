@@ -1,29 +1,17 @@
 from django.db import models
 
-# postgres imports 
-from django.contrib.postgres.fields import ArrayField
-
 # other imports 
 from django.contrib.auth.hashers import make_password, check_password
 from django.conf import settings
-from django.core.files.storage import FileSystemStorage
-
-# Dedicated storage for .osi files
-osi_file_storage = FileSystemStorage(
-    location=getattr(settings, 'OSIFILES_ROOT', ''),
-    base_url=getattr(settings, 'OSIFILES_URL', '/osifiles/')
-)
 
 class Project(models.Model):
-    """Project object to store minimal project info and file location."""
+    """Project metadata and core-keyed design inputs."""
     name = models.CharField(max_length=200)
     # Optional module and submodule identifiers for routing/reporting
     module = models.CharField(max_length=200, blank=True, null=True)
     submodule = models.CharField(max_length=200, blank=True, null=True)
     # Design inputs persisted as JSON
     inputs_json = models.JSONField(blank=True, null=True)
-    # Design outputs persisted as JSON
-    outputs_json = models.JSONField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     user_email = models.CharField(max_length=200, blank=True, null=True)
@@ -35,23 +23,6 @@ class Project(models.Model):
 
     def __str__(self):
         return f"{self.name}"
-
-
-class OsiFile(models.Model):
-    """Stores uploaded .osi files with their storage URL and timestamps."""
-    file = models.FileField(upload_to='', storage=osi_file_storage)
-    owner_email = models.CharField(max_length=200, blank=True, null=True)
-    original_name = models.CharField(max_length=255, blank=True, null=True)
-    size_bytes = models.BigIntegerField(blank=True, null=True)
-    content_type = models.CharField(max_length=100, blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        app_label = 'core'
-        db_table = "OsiFile"
-
-    def __str__(self):
-        return self.file.name
 
 
 #########################################################

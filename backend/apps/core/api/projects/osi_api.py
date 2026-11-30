@@ -1,16 +1,11 @@
 from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from apps.core.permissions import IsEmailVerified, IsEmailVerifiedIfAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from django.http import JsonResponse
-from django.core.files.base import ContentFile
 
-from apps.core.models import OsiFile
-from apps.core.serializers import OsiFileSerializer
 from apps.core.utils.osi_files import OsiFormatError, build_osi_payload, make_osifile_contentfile, parse_osi
 from apps.core.models import Project
 from apps.core.utils.api_errors import error_json_response, internal_error_json_response
@@ -79,31 +74,6 @@ class OpenOsiUpload(APIView):
             return error_json_response('invalid_osi', str(e), 400, success=False)
         except Exception:
             return internal_error_json_response('Error in OpenOsiUpload', success=False)
-
-
-@method_decorator(csrf_exempt, name='dispatch')
-class OpenOsiById(APIView):
-    permission_classes = [IsEmailVerified]
-
-    def get(self, request, osifile_id):
-        try:
-            osifile = OsiFile.objects.get(id=osifile_id)
-            # permission: only owner can read if owner_email set
-            owner_email = osifile.owner_email
-            requester_email = getattr(request.user, 'email', None)
-            if not requester_email and hasattr(request, 'auth') and isinstance(request.auth, dict):
-                requester_email = request.auth.get('email')
-            if owner_email and requester_email != owner_email:
-                return error_json_response('permission_denied', 'Access denied', 403, success=False)
-            content = osifile.file.read().decode('utf-8', errors='replace')
-            module_id, name, inputs = parse_osi(content)
-            return JsonResponse({'success': True, 'module_id': module_id, 'name': name, 'inputs': inputs, 'module': None, 'submodule': module_id, 'inputs_json': inputs, 'url': osifile.file.url}, safe=False)
-        except OsiFile.DoesNotExist:
-            return error_json_response('file_not_found', 'OSI file not found', 404, success=False)
-        except OsiFormatError as e:
-            return error_json_response('invalid_osi', str(e), 400, success=False)
-        except Exception:
-            return internal_error_json_response('Error in OpenOsiById', success=False)
 
 
 @method_decorator(csrf_exempt, name='dispatch')

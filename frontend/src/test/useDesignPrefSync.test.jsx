@@ -388,7 +388,7 @@ describe("useDesignPrefSync errors and cases with nothing to sync", () => {
 });
 
 describe("the page with its form hooks (issue 240: a late sync answer must survive the form reset)", () => {
-  const PROJECT = { inputs_json: { Module: finPlate.designType, Material: OTHER, "Load.Shear": "222" }, outputs_json: null };
+  const PROJECT = { inputs_json: { Module: finPlate.designType, Material: OTHER, "Load.Shear": "222" } };
 
   /** The module page's hooks, wired as `useEngineeringModule` and `EngineeringModule` do. */
   const usePage = ({ projectIdFromUrl, moduleData, service, extra }) => {
@@ -410,7 +410,6 @@ describe("the page with its form hooks (issue 240: a late sync answer must survi
       location: { pathname: "/design/fin-plate", search: "", state: null },
       setInputs: form.setInputs,
       setDesignPrefOverrides: form.setDesignPrefOverrides,
-      loadSavedOutputs: vi.fn(),
       resetModuleState: vi.fn(),
       clearDesignResults: vi.fn(),
       resetDocks: vi.fn(),

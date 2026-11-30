@@ -14,7 +14,7 @@ backend/
 │   ├── core/                  # Base platform logic
 │   │   ├── api/               # Platform REST endpoints (projects, OSI, tasks)
 │   │   ├── health.py          # /api/health/ endpoint (PostgreSQL + Redis check)
-│   │   ├── models.py          # PostgreSQL core models (Project, UserAccount, OsiFile, CustomMaterials)
+│   │   ├── models.py          # PostgreSQL core models (Project, UserAccount, CustomMaterials)
 │   │   ├── catalog.py         # Read-only steel-section/material catalog from osdag_core's SQLite
 │   │   ├── middleware.py      # Token auth parsing and user synchronization
 │   │   └── tasks.py           # Celery tasks wrappers
@@ -186,25 +186,19 @@ The desktop builds the dict it designs from (`design_fn` in `osdag_gui/ui/window
 Maintains the relational state of project designs.
 * `name` (`CharField`): Custom project name.
 * `module` / `submodule` (`CharField`): Identifier for routing.
-* `inputs_json` (`JSONField`): Stores input dock states and Additional Inputs modal overrides.
-* `outputs_json` (`JSONField`): Stores calculated outputs dictionary.
-* `osi_file_path` (`TextField`): Direct path link to the saved `.osi` asset.
+* `inputs_json` (`JSONField`): Stores the core-keyed design dictionary used by `.osi` files and design requests.
 * `user_email` (`CharField`): Identifies the project owner.
 
-### 2. `OsiFile` Model
-Stores files uploaded or generated via input docks.
-* `file` (`FileField`): Reference utilizing custom `osi_file_storage`.
-* `owner_email` (`CharField`): Project owner email.
-* `original_name` (`CharField`): Filename during download.
-* `size_bytes` (`BigIntegerField`) & `content_type` (`CharField`).
+Design outputs, logs, status, CAD files, and hover data come from the design execution result; they are not persisted on the project.
 
-### 3. `UserAccount` Model
+### 2. `UserAccount` Model
 Extensions for Firebase identity mapping.
 * `user` (`ForeignKey`): Django built-in `User` link.
 * `username` (`TextField`): Unique Firebase UID.
 * `email` (`TextField`): Unique user email.
-* `allInputValueFiles` (`ArrayField`): Tracked input file references.
 
+### 3. `CustomMaterials` Model
+Stores custom material records owned by a Django user.
 ---
 
 ## 2.5 Asset Storage Lifecycle (CAD Models & Reports)
@@ -220,7 +214,7 @@ In the backend root directory, the system utilizes the following storage hierarc
 * `file_storage/cad_models/`: Stores generated 3D component files. Filenames are formatted using the user session cookie or unique identifier (e.g. `{session_id}_Model.brep`).
 * `media/`: Default location for user uploads, report assets, and generated PDF documents.
 
-In production deployments, these folders are mounted as Docker host volumes (`media_volume` and `osifiles_volume`) to ensure data persists across container restarts.
+In production deployments, these folders are mounted as Docker host volumes (`media_volume` and `file_storage_volume`) to ensure data persists across container restarts.
 
 ---
 

@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 # importing models 
 from apps.core.models import CustomMaterials
-from apps.core.models import UserAccount, OsiFile
+from apps.core.models import UserAccount
 
 #########################################################
 # Author : Atharva Pingale ( FOSSEE Summer Fellow '23 ) #
@@ -26,12 +26,6 @@ class UserAccount_Serializer(serializers.ModelSerializer):
         instance.save()
         return instance
 
-
-class OsiFileSerializer(serializers.ModelSerializer):
-
-    class Meta:
-        model = OsiFile
-        fields = ['id', 'file', 'created_at']
 
 class CustomMaterials_Serializer(serializers.ModelSerializer):
 

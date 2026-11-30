@@ -31,6 +31,11 @@ class APITest(TestCase) :
     def test_removed_jwt_test_route_is_not_served(self):
         self.assertEqual(self.client.get("/jwt/home").status_code, 404)
 
+    def test_legacy_osi_storage_routes_are_not_served(self):
+        for path in ("/api/user/saveinput/", "/api/save-osi/", "/api/open-osi/1/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+
     ### TESTING MAIN WINDOW API ###
     """ VALID """
     def test_valid_window(self) : 
@@ -249,7 +254,9 @@ class ProjectAPISerializationTests(TestCase):
         post_data = {
             "name": "Test Project",
             "module": "Shear Connection",
-            "submodule": "Fin Plate Connection"
+            "submodule": "Fin Plate Connection",
+            "inputs_json": {"Module": "Fin Plate Connection", "Bolt.Diameter": ["16"]},
+            "outputs_json": {"obsolete": True},
         }
         r = self.client.post("/api/projects/", data=post_data, content_type="application/json", **headers)
         self.assertEqual(r.status_code, 201)
@@ -271,3 +278,5 @@ class ProjectAPISerializationTests(TestCase):
         detail_data = r.json().get("project")
         self.assertNotIn("module_id", detail_data)
         self.assertEqual(detail_data.get("submodule"), "Fin Plate Connection")
+        self.assertEqual(detail_data.get("inputs_json"), post_data["inputs_json"])
+        self.assertNotIn("outputs_json", detail_data)
