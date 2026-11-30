@@ -11,6 +11,7 @@ import { useAutoDesign } from "./useAutoDesign";
 import { useNavigationGuard } from "./useNavigationGuard";
 import { useDependentData } from "./useDependentData";
 import { useDesignReport } from "./useDesignReport";
+import { downloadRawOutputsCsv } from "../utils/groupedCsvExport";
 
 /**
  * useEngineeringModule Hook
@@ -207,18 +208,25 @@ export const useEngineeringModule = (moduleConfig) => {
       message.error(validationResult.message);
       return;
     }
+    if (!rawCsvData || Object.keys(rawCsvData).length === 0) {
+      message.warning("No design outputs available. Run the design first.");
+      return;
+    }
 
-    const data = moduleConfig.buildSubmissionParams(
+    // The unified design result is the source: raw_csv was built from the solved module
+    // during the design task, so exporting it never recalculates the design.
+    const inputsDict = moduleConfig.buildSubmissionParams(
       inputs,
       allSelected,
       moduleData,
       extraState
     );
-
-    const csvResult = await service.exportToCSV(data);
-    if (!csvResult.success) {
-      message.error(csvResult.error || "Failed to export CSV");
-    }
+    const moduleId = moduleConfig?.designType || inputs?.module || moduleConfig?.cameraKey;
+    downloadRawOutputsCsv({
+      inputsDict,
+      rawCsvData,
+      filename: `${moduleId}_Outputs.csv`,
+    });
   };
 
   const clearDesignResults = () => {
