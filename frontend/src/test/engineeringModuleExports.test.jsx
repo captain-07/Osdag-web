@@ -64,13 +64,7 @@ vi.mock("../modules/shared/hooks/useDesignSubmission", () => ({
     clearDesignResults: vi.fn(),
     screenshotTrigger: false,
     setScreenshotTrigger: vi.fn(),
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
     loadSavedOutputs: vi.fn(),
->>>>>>> 07c2a12d6 (feat: Add tests for design report generation, CSV outputs, and log downloads)
-=======
->>>>>>> 8ce57ffc2 (refactor: remove legacy OsiFile and saved outputs)
     loadOutputs: vi.fn(),
     loadCadModel: vi.fn(),
   }),

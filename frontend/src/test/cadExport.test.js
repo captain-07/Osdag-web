@@ -2,12 +2,12 @@
 /** 3D model exports read the CAD files carried by the design result; no new design is run. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../utils/download", () => ({
+vi.mock("../datasources/sectionsDataSource", () => ({
   triggerBrowserDownload: vi.fn(),
   parseContentDispositionFilename: vi.fn(() => null),
 }));
 
-import { triggerBrowserDownload } from "../utils/download";
+import { triggerBrowserDownload } from "../datasources/sectionsDataSource";
 import {
   downloadCadSectionsAsStl,
   downloadCachedModelByFormat,
