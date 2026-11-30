@@ -8,6 +8,7 @@
  * what the page filled in since, see issue 240); a file the page was opened with is kept; and only a
  * form that came from a project is set back to the defaults when the user leaves the project.
  */
+import { StrictMode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,6 +21,7 @@ vi.mock("../context/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("antd", async (importOriginal) => ({ ...(await importOriginal()), message: messages }));
 
 import { formLoadAction } from "../modules/shared/utils/formLoadAction";
+import { useAutoDesign } from "../modules/shared/hooks/useAutoDesign";
 import { useModuleForm } from "../modules/shared/hooks/useModuleForm";
 import { useProjectLoader } from "../modules/shared/hooks/useProjectLoader";
 import { getModuleRoute } from "../modules/registry";
@@ -47,7 +49,7 @@ function mount({ projectId, moduleData = LOADED_LISTS, service, location, user =
   auth.loading = loading;
   const spies = {
     navigate: vi.fn(),
-    loadSavedOutputs: vi.fn(),
+    onLoaded: vi.fn(),
     resetModuleState: vi.fn(),
     clearDesignResults: vi.fn(),
     resetDocks: vi.fn(),
@@ -75,7 +77,7 @@ function mount({ projectId, moduleData = LOADED_LISTS, service, location, user =
         location: where,
         setInputs: form.setInputs,
         setDesignPrefOverrides: form.setDesignPrefOverrides,
-        loadSavedOutputs: spies.loadSavedOutputs,
+        onLoaded: spies.onLoaded,
         resetModuleState: spies.resetModuleState,
         clearDesignResults: spies.clearDesignResults,
         resetDocks: spies.resetDocks,
@@ -138,7 +140,7 @@ describe("formLoadAction", () => {
 });
 
 describe("useProjectLoader opening a project", () => {
-  it("loads the saved inputs through the shared loader, and the saved outputs", async () => {
+  it("loads the saved inputs through the shared loader and hands them to auto design", async () => {
     const view = mount({ projectId: "5" });
     await waitFor(() => expect(view.result.current.inputs.material).toBe("E 300 (Fe 440)"));
 
@@ -146,7 +148,15 @@ describe("useProjectLoader opening a project", () => {
     expect(view.service.getProject).toHaveBeenCalledWith("5", expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(view.result.current.inputs).toMatchObject({ load_shear: "222", bolt_diameter: ["12", "16"] });
     expect(view.result.current.extraState.selectedOption).toBe("Column Web-Beam Web");
-    expect(view.spies.loadSavedOutputs).toHaveBeenCalledWith(OUTPUTS);
+    expect(view.spies.onLoaded).toHaveBeenCalledTimes(1);
+    const [token, state] = view.spies.onLoaded.mock.calls[0];
+    expect(token).toMatch(/^project:5:/);
+    expect(state).toMatchObject({
+      inputs: expect.objectContaining({ load_shear: "222" }),
+      selectionStates: expect.any(Object),
+      allSelected: expect.any(Object),
+      extraState: expect.any(Object),
+    });
     expect(view.spies.resetCalls).not.toHaveBeenCalled();
   });
 
@@ -179,10 +189,10 @@ describe("useProjectLoader opening a project", () => {
     expect(view.result.current.selectedItems.bolt_diameter).toEqual(["12", "16"]);
   });
 
-  it("skips the outputs when the project has none", async () => {
+  it("still auto-designs a project whose saved outputs are empty", async () => {
     const view = mount({ projectId: "5", service: { getProject: vi.fn(async () => project(SAVED, null)) } });
     await waitFor(() => expect(view.result.current.inputs.material).toBe("E 300 (Fe 440)"));
-    expect(view.spies.loadSavedOutputs).not.toHaveBeenCalled();
+    expect(view.spies.onLoaded).toHaveBeenCalledTimes(1);
   });
 
   it("waits for the auth state and for the option lists before it asks for the project", async () => {
@@ -208,6 +218,64 @@ describe("useProjectLoader opening a project", () => {
     expect(view.service.getProject).toHaveBeenCalledTimes(1);
   });
 
+  it("gives a new load token when the user opens the same project again", async () => {
+    const view = mount({ projectId: "5" });
+    await waitFor(() => expect(view.spies.onLoaded).toHaveBeenCalledTimes(1));
+
+    view.change({ projectId: undefined });
+    await act(async () => {});
+    view.change({ projectId: "5" });
+    await waitFor(() => expect(view.spies.onLoaded).toHaveBeenCalledTimes(2));
+
+    const [firstToken] = view.spies.onLoaded.mock.calls[0];
+    const [secondToken] = view.spies.onLoaded.mock.calls[1];
+    expect(secondToken).not.toBe(firstToken);
+  });
+
+  it("submits one design when the page mounts in StrictMode", async () => {
+    auth.user = { id: 1 };
+    const submitDesign = vi.fn();
+    const getProject = vi.fn(async () => project());
+    const wrapper = ({ children }) => <StrictMode>{children}</StrictMode>;
+    renderHook(() => {
+      const form = useModuleForm(finPlate, LOADED_LISTS);
+      const runAutoDesign = useAutoDesign({
+        submitDesign,
+        clearDesignResults: vi.fn(),
+        moduleData: LOADED_LISTS,
+      });
+      useProjectLoader({
+        projectIdFromUrl: "5",
+        service: { getProject },
+        moduleConfig: finPlate,
+        navigate: vi.fn(),
+        location: { pathname: `${BASE_PATH}/5`, search: "", state: null },
+        setInputs: form.setInputs,
+        setDesignPrefOverrides: form.setDesignPrefOverrides,
+        onLoaded: runAutoDesign,
+        resetModuleState: vi.fn(),
+        clearDesignResults: vi.fn(),
+        resetDocks: vi.fn(),
+        setIsDesignComplete: vi.fn(),
+        setShowOptionsContainer: vi.fn(),
+        setIsInputLocked: vi.fn(),
+        designCompletedRef: { current: true },
+        resetFormState: form.resetFormState,
+        setExtraState: form.setExtraState,
+        setSelectionStates: form.setSelectionStates,
+        setAllSelected: form.setAllSelected,
+        setSelectedItems: form.setSelectedItems,
+        moduleData: LOADED_LISTS,
+      });
+      return form;
+    }, { wrapper });
+
+    await act(async () => {});
+    expect(getProject).toHaveBeenCalled();
+    await waitFor(() => expect(submitDesign).toHaveBeenCalledTimes(1));
+    expect(submitDesign.mock.calls[0][0].inputs.material).toBe("E 300 (Fe 440)");
+  });
+
   it("loads the next project when the URL changes to another", async () => {
     const second = { ...SAVED, Material: "E 410W (Fe 540 W)A", "Load.Shear": "333" };
     const getProject = vi.fn(async (id) => (id === "5" ? project() : project(second)));
@@ -228,7 +296,7 @@ describe("useProjectLoader opening a project", () => {
     await waitFor(() => expect(view.result.current.inputs.load_shear).toBe("333"));
     await act(async () => release(project()));
     expect(view.result.current.inputs.load_shear).toBe("333");
-    expect(view.spies.loadSavedOutputs).toHaveBeenCalledTimes(1);
+    expect(view.spies.onLoaded).toHaveBeenCalledTimes(1);
   });
 
   it("leaves a guest alone: no request, the form stays", async () => {
@@ -258,11 +326,11 @@ describe("useProjectLoader opening a project", () => {
     expect(messages.warning).toHaveBeenCalled();
   });
 
-  it("loads the outputs of a project whose inputs hold only the module", async () => {
+  it("still auto-designs a project whose inputs hold only the module", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const bad = { success: true, project: { inputs_json: { Module: finPlate.designType }, outputs_json: OUTPUTS } };
     const view = mount({ projectId: "5", service: { getProject: vi.fn(async () => bad) } });
-    await waitFor(() => expect(view.spies.loadSavedOutputs).toHaveBeenCalledWith(OUTPUTS));
+    await waitFor(() => expect(view.spies.onLoaded).toHaveBeenCalledTimes(1));
     expect(messages.error).not.toHaveBeenCalled();
   });
 
@@ -273,7 +341,7 @@ describe("useProjectLoader opening a project", () => {
 
   it("does not navigate when the path already ends with the id", async () => {
     const view = mount({ projectId: "5", location: { pathname: `${BASE_PATH}/5`, search: "", state: null } });
-    await waitFor(() => expect(view.spies.loadSavedOutputs).toHaveBeenCalled());
+    await waitFor(() => expect(view.spies.onLoaded).toHaveBeenCalled());
     expect(view.spies.navigate).not.toHaveBeenCalled();
   });
 
@@ -282,6 +350,7 @@ describe("useProjectLoader opening a project", () => {
     const view = mount({ projectId: "5", location: { pathname: `${BASE_PATH}/5`, search: "", state: { justSaved: true } } });
     await act(async () => {});
     expect(view.service.getProject).not.toHaveBeenCalled();
+    expect(view.spies.onLoaded).not.toHaveBeenCalled();
     expect(view.spies.resetCalls).not.toHaveBeenCalled();
     expect(replace).toHaveBeenCalled();
   });

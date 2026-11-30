@@ -50,9 +50,10 @@ const safeBody = (over = {}) => ({
 const ok = (body) => ({ status: 200, body });
 
 /** The hook under a router, optionally at a project's URL; `service` is the fake design service. */
-const setup = (service, { module = finPlate, projectId = null } = {}) => {
+const setup = (service, { module = finPlate, projectId = null, queryProjectId = null } = {}) => {
+  const entry = projectId ? `/design/${projectId}` : `/design${queryProjectId ? `?projectId=${queryProjectId}` : ""}`;
   const wrapper = ({ children }) => (
-    <MemoryRouter initialEntries={[projectId ? `/design/${projectId}` : "/design"]}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/design" element={children} />
         <Route path="/design/:projectId" element={children} />
@@ -215,6 +216,13 @@ describe("a safe design", () => {
     // The backend saves the inputs; the browser never PUTs the project after a design.
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
     expect(updateProject).not.toHaveBeenCalled();
+  });
+
+  it("also reads a project id the page still holds in ?projectId=", async () => {
+    const createDesign = vi.fn(async () => ok(safeBody()));
+    const view = setup({ createDesign }, { queryProjectId: "7" });
+    await view.submit();
+    expect(createDesign.mock.calls[0][2].project_id).toBe(7);
   });
 
   it("sends no project id for an unsaved design", async () => {

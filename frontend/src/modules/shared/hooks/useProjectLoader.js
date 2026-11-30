@@ -13,7 +13,7 @@ export const useProjectLoader = ({
   location,
   setInputs,
   setDesignPrefOverrides,
-  loadSavedOutputs,
+  onLoaded,
   resetModuleState,
   clearDesignResults,
   resetDocks,
@@ -29,6 +29,8 @@ export const useProjectLoader = ({
   moduleData,
 }) => {
   const lastLoadedProjectIdRef = useRef(undefined);
+  // Every load operation gets its own token, so opening the same project again runs auto design again.
+  const loadSeqRef = useRef(0);
   // True while the form is still what the page started from; a page opened on a project starts empty.
   const formHoldsDefaultsRef = useRef(!projectIdFromUrl);
   const { user, loading } = useAuth();
@@ -53,7 +55,7 @@ export const useProjectLoader = ({
   const callbacksRef = useRef({
     setInputs,
     setDesignPrefOverrides,
-    loadSavedOutputs,
+    onLoaded,
     resetModuleState,
     clearDesignResults,
     resetDocks,
@@ -76,7 +78,7 @@ export const useProjectLoader = ({
     callbacksRef.current = {
       setInputs,
       setDesignPrefOverrides,
-      loadSavedOutputs,
+      onLoaded,
       resetModuleState,
       clearDesignResults,
       resetDocks,
@@ -156,6 +158,9 @@ export const useProjectLoader = ({
     }
 
     const abortController = new AbortController();
+    let completed = false;
+    // One token per opening: a later opening of the same project is a new load, not a duplicate.
+    const loadToken = `project:${projectId}:${++loadSeqRef.current}`;
 
     const loadProject = async () => {
       try {
@@ -179,7 +184,7 @@ export const useProjectLoader = ({
         if (result.project.inputs_json) {
           try {
             const savedInputs = result.project.inputs_json;
-            loadStateFromOsi(savedInputs, {
+            const state = loadStateFromOsi(savedInputs, {
               setInputs: callbacksRef.current.setInputs,
               setDesignPrefOverrides: callbacksRef.current.setDesignPrefOverrides,
               setExtraState: callbacksRef.current.setExtraState,
@@ -189,19 +194,15 @@ export const useProjectLoader = ({
               moduleConfig: callbacksRef.current.moduleConfig,
               safeModuleData: callbacksRef.current.moduleData || {},
             });
+            // Re-run the design from the loaded inputs, not from any previously shown result.
+            callbacksRef.current.onLoaded?.(loadToken, state);
           } catch (err) {
             console.error('[EngineeringModule] Error parsing inputs_json:', err);
             message.error('Failed to parse saved project inputs.');
           }
         }
-        if (result.project.outputs_json) {
-          try {
-            callbacksRef.current.loadSavedOutputs(result.project.outputs_json);
-          } catch (err) {
-            console.error('[EngineeringModule] Error loading saved outputs:', err);
-            message.error('Failed to load saved project outputs.');
-          }
-        }
+
+        completed = true;
 
         const currentPathname = callbacksRef.current.location.pathname;
         const pathEndsWithId = currentPathname.endsWith(`/${projectId}`);
@@ -225,6 +226,9 @@ export const useProjectLoader = ({
 
     return () => {
       abortController.abort();
+      // StrictMode's simulated unmount aborts the first load. Let the next effect retry it;
+      // a completed load keeps its guard so re-renders cannot load or auto-design twice.
+      if (!completed) lastLoadedProjectIdRef.current = undefined;
     };
 
   }, [projectIdFromUrl, user, loading, listsLoading, designCompletedRef]);

@@ -116,13 +116,45 @@ export const downloadOsi = async (page) => {
 
 /** File > Load Input with the given .osi file; resolves once the app reports the file as loaded. */
 export const loadOsi = async (page, filePath) => {
+  if (!page.__designRequests) {
+    page.__designRequests = [];
+    page.on('request', (request) => { if (isDesignRequest(request)) page.__designRequests.push(request); });
+  }
+  const before = page.__designRequests.length;
   const chooserPromise = page.waitForEvent('filechooser');
   await chooseFileMenu(page, 'Load Input');
   const chooser = await chooserPromise;
   const loaded = page.waitForResponse((response) => /\/open-osi|\/osi/i.test(response.url()) && response.request().method() === 'POST');
+  // Opening a .osi now runs Design automatically: capture that outcome instead of racing it.
+  const autoRequest = page.waitForRequest(isDesignRequest, { timeout: 10_000 });
+  const validation = page.getByText(/^Please fill in/).first();
+  const autoValidation = validation.waitFor({ state: 'visible', timeout: 10_000 }).then(async () => (await validation.innerText()).trim());
   await chooser.setFiles(filePath);
   const response = await loaded;
   await expect(page.getByText('Input loaded from OSI')).toBeVisible();
+  const outcome = await Promise.race([
+    autoRequest.then((request) => ({ request })).catch(() => null),
+    autoValidation.then((text) => ({ validation: text })).catch(() => null),
+  ]);
+  page.__autoDesignCount = page.__designRequests.length - before;
+  if (outcome?.request) {
+    const designResponse = await outcome.request.response();
+    page.__autoDesignOutcome = 'request';
+    page.__autoDesignResult = {
+      request: {
+        url: new URL(outcome.request.url()).pathname,
+        status: designResponse.status(),
+        body: sortKeys(outcome.request.postDataJSON()),
+      },
+    };
+  } else {
+    page.__autoDesignOutcome = outcome?.validation ? 'validation' : null;
+    page.__autoDesignResult = outcome?.validation ? { validation: outcome.validation } : undefined;
+  }
+  // The isolated stack has no Celery worker, so the design status modal never closes.
+  // Hide only that dialog so later clicks reach the page; other dialogs stay usable.
+  await page.locator('.ant-modal-wrap').filter({ hasText: 'OSDAG Design Processing' })
+    .evaluateAll((wraps) => wraps.forEach((wrap) => { wrap.style.display = 'none'; }));
   await page.watch.settled();
   return response.status();
 };

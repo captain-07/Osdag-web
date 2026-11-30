@@ -43,8 +43,12 @@ const buildInitialModalDynamicSrc = (config) =>
     return acc;
   }, {});
 
-export const useModuleForm = (moduleConfig, moduleData) => {
+export const useModuleForm = (moduleConfig, moduleData, { onStateLoaded } = {}) => {
   const safeModuleData = useMemo(() => moduleData || {}, [moduleData]);
+  const onStateLoadedRef = useRef(onStateLoaded);
+  onStateLoadedRef.current = onStateLoaded;
+  // One token per prefill consumed, so an effect re-run cannot submit the same file twice.
+  const prefillSeqRef = useRef(0);
 
   const [inputs, setInputs] = useState(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -100,7 +104,7 @@ export const useModuleForm = (moduleConfig, moduleData) => {
           const hasLoadedLists = safeModuleData.loadingOptions === false;
           if (hasLoadedLists) {
             const uiObj = JSON.parse(raw);
-            loadStateFromOsi(uiObj, {
+            const state = loadStateFromOsi(uiObj, {
               setInputs,
               setDesignPrefOverrides,
               setExtraState,
@@ -111,6 +115,7 @@ export const useModuleForm = (moduleConfig, moduleData) => {
               safeModuleData,
             });
             sessionStorage.removeItem(`prefill:${moduleKey}`);
+            onStateLoadedRef.current?.(`prefill:${moduleKey}:${++prefillSeqRef.current}`, state);
           }
         }
       }
