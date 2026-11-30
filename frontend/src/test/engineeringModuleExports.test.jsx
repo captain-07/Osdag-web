@@ -64,7 +64,6 @@ vi.mock("../modules/shared/hooks/useDesignSubmission", () => ({
     clearDesignResults: vi.fn(),
     screenshotTrigger: false,
     setScreenshotTrigger: vi.fn(),
-    loadSavedOutputs: vi.fn(),
     loadOutputs: vi.fn(),
     loadCadModel: vi.fn(),
   }),
