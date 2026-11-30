@@ -3,7 +3,7 @@ import { useEngineeringService } from "../hooks/useEngineeringService";
 import { KEY_DISP_PLATE_GIRDER_WELDED } from '../../../constants/generated/coreKeys';
 import { message } from 'antd';
 import { apiBase } from "../../../api"; // eslint-disable-line no-unused-vars
-import { openOsiFile } from "../../../datasources/osiDataSource";
+import { openOsiFile } from "../../../datasources/userDataSource";
 import { loadStateFromOsi } from "./osiLoader";
 import { downloadSectionCatalog } from "../../../datasources/sectionsDataSource";
 import { getModuleDesignPref } from "../../registry";

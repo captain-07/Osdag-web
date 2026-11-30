@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router";
 import { toast } from 'react-toastify';
-import { getProjectById } from "../../datasources/projectsDataSource";
-import { saveOsiFromInputs } from "../../datasources/osiDataSource";
+import { getProjectById, saveOsiFromInputs } from "../../datasources/userDataSource";
 import { getModuleRoute } from "../../modules/registry";
 import { UI_STRINGS } from "../../constants/UIStrings";
 

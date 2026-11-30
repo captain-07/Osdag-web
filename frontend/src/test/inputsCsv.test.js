@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("antd", () => ({ message: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
-vi.mock("../datasources/sectionsDataSource", () => ({ triggerBrowserDownload: vi.fn() }));
+vi.mock("../utils/download", () => ({ triggerBrowserDownload: vi.fn() }));
 vi.mock("../utils/auth", () => ({ isGuestUser: () => false }));
 
 import { MODULES } from "./cases";

@@ -5,7 +5,7 @@ import { findModule, getModuleRoute, loadModuleConfigs, MENU_GROUPS, getMenuSect
 import { KEY_DISP_FINPLATE } from '../../constants/generated/coreKeys';
 import { isGuestUser } from '../../utils/auth';
 import { useAuth } from '../../context/AuthContext';
-import { searchProjects, getProjectById, deleteProject } from '../../datasources/projectsDataSource';
+import { searchProjects, getProjectById, deleteProject } from '../../datasources/userDataSource';
 import { downloadSectionCatalog, importSectionXlsx } from '../../datasources/sectionsDataSource';
 import { apiClient } from '../../utils/apiClient';
 import { AUTH } from '../../datasources/endpoints';

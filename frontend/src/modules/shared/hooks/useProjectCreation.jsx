@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from "react-router";
 import ProjectNameModal from '../../../homepage/components/ProjectNameModal';
 import { isGuestUser, canCreateProjects } from '../../../utils/auth';
 import { toDesignDictionary } from '../utils/osiSave';
-import { createProject } from '../../../datasources/projectsDataSource';
+import { createProject } from '../../../datasources/userDataSource';
 
 /**
  * Hook to manage project creation logic and the naming modal

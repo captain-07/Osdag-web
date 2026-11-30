@@ -2,7 +2,7 @@ import React from 'react';
 import { toast } from 'react-toastify';
 import { DesignReportModal } from '../../modules/shared/components/DesignReportModal';
 import { isGuestUser } from '../../utils/auth';
-import { getProjectById } from "../../datasources/projectsDataSource";
+import { getProjectById } from "../../datasources/userDataSource";
 import ProjectActionButtons from './ProjectActionButtons';
 import { loadModuleConfigs } from '../../modules/registry';
 import { KEY_DISP_FINPLATE } from '../../constants/generated/coreKeys';

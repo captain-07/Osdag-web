@@ -20,10 +20,12 @@ import {
   exportCad as dsExportCad,
   addCustomMaterial as dsAddCustomMaterial,
   fetchDesignPreferences as dsFetchDesignPreferences,
+  generateInitialReport as dsGenerateInitialReport,
+  customizeReport as dsCustomizeReport,
 } from '../../../datasources/modulesDataSource';
-import { generateInitialReport as dsGenerateInitialReport, customizeReport as dsCustomizeReport } from '../../../datasources/reportsDataSource';
-import { saveOsiFromInputs as dsSaveOsiFromInputs } from '../../../datasources/osiDataSource';
+import { saveOsiFromInputs as dsSaveOsiFromInputs } from '../../../datasources/userDataSource';
 import { apiClient } from '../../../utils/apiClient';
+import { COMPANY_LOGO, PROJECTS } from '../../../datasources/endpoints';
 import { getModuleSlug } from '../../registry';
 
 // ===================================================================
@@ -135,7 +137,7 @@ export const useEngineeringService = () => {
    */
   const getProject = useCallback(async (projectId) => {
     try {
-      const response = await apiCall(`api/projects/${projectId}/`, {
+      const response = await apiCall(PROJECTS.detail(projectId), {
         method: 'GET',
       });
 
@@ -158,7 +160,7 @@ export const useEngineeringService = () => {
    */
   const updateProject = useCallback(async (projectId, data) => {
     try {
-      const response = await apiCall(`api/projects/${projectId}/`, {
+      const response = await apiCall(PROJECTS.detail(projectId), {
         method: 'PUT',
         body: JSON.stringify(data),
       });
@@ -272,7 +274,7 @@ export const useEngineeringService = () => {
       const formData = new FormData();
       formData.append('file', file, filename);
 
-      const response = await apiCall('api/company-logo/', {
+      const response = await apiCall(COMPANY_LOGO.upload, {
         method: 'POST',
         body: formData,
       });

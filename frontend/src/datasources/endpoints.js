@@ -1,5 +1,6 @@
-// Centralized endpoint path builders for Osdag web backend.
-// These are relative to apiBase and consumed by datasources + services.
+// Every backend path the frontend calls, in one place. The paths are relative to apiBase and are
+// used by the datasources (modulesDataSource, userDataSource, sectionsDataSource, catalogDataSource)
+// and by the few pages that call the API themselves. Nothing else spells a path out.
 
 const API_PREFIX = "api/";
 
@@ -10,6 +11,7 @@ export const PROJECTS = {
   list: `${API_PREFIX}projects/`, // GET
   create: `${API_PREFIX}projects/`, // POST
   detail: (id) => `${API_PREFIX}projects/${id}/`, // GET/PUT/DELETE
+  osi: (id) => `${API_PREFIX}projects/${id}/osi`, // GET (the project as an .osi file)
 };
 
 // ----------------------
@@ -18,7 +20,6 @@ export const PROJECTS = {
 export const OSI = {
   saveFromInputs: `${API_PREFIX}save-osi-from-inputs/`, // POST
   openUpload: `${API_PREFIX}open-osi/`, // POST (multipart)
-  openById: (id) => `${API_PREFIX}open-osi/${id}/`, // GET
 };
 
 // ----------------------
@@ -53,7 +54,7 @@ export const CAD = {
 // ----------------------
 export const MATERIALS = {
   customMaterial: `${API_PREFIX}materialDetails/`, // POST
-  delete: (id) => `${API_PREFIX}materialDetails/${id}/`, // DELETE
+  detail: (id) => `${API_PREFIX}materialDetails/${id}/`, // PUT/DELETE
 };
 
 export const DESIGN_PREFERENCES = {
@@ -78,10 +79,22 @@ export const SECTIONS = {
   customCreate: `${API_PREFIX}sections/custom/`,
   /** DELETE — delete all custom rows for current user */
   customDeleteAll: `${API_PREFIX}sections/custom/all/`,
-  /** GET xlsx — query: table=…&scope=user */
-  export: `${API_PREFIX}sections/export/`,
   /** DELETE — query: table=…&designation=… */
   customDelete: `${API_PREFIX}sections/custom/`,
+};
+
+// ----------------------
+// Company logo (design report)
+// ----------------------
+export const COMPANY_LOGO = {
+  upload: `${API_PREFIX}company-logo/`, // POST (multipart)
+};
+
+// ----------------------
+// Background tasks (long design and report requests)
+// ----------------------
+export const TASKS = {
+  detail: (id) => `${API_PREFIX}tasks/${id}/`, // GET
 };
 
 // ----------------------

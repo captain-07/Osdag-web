@@ -12,7 +12,7 @@ import {
     sendPasswordResetEmail,
 } from "firebase/auth";
 import { auth } from "../Auth/firebase";
-import { firebaseLoginWithToken } from '../datasources/authDataSource';
+import { firebaseLoginWithToken } from '../datasources/userDataSource';
 
 /**
  * Get user-friendly error messages for Firebase auth errors

@@ -1,7 +1,7 @@
 import {
   parseContentDispositionFilename,
   triggerBrowserDownload,
-} from "../../../datasources/sectionsDataSource";
+} from "../../../utils/download";
 
 const decodeBase64ToBlob = (base64Data) => {
   const base64String =

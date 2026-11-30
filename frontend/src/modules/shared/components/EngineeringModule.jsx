@@ -31,7 +31,7 @@ import { canOpenAdditionalInputs } from "../utils/designPrefOpenGuard";
 import { downloadCachedModelByFormat, downloadExportCadResponse, downloadCadSectionsAsStl } from "../utils/cadExport";
 import { KEY_DISP_SEATED_ANGLE, KEY_DISP_FINPLATE, KEY_DISP_CLEATANGLE, KEY_DISP_HEADERPLATE, KEY_DISP_BCENDPLATE } from "../../../constants/generated/coreKeys";
 import { deleteAllCustomSections } from "../../../datasources/sectionsDataSource";
-import { openOsiFile } from "../../../datasources/osiDataSource";
+import { openOsiFile } from "../../../datasources/userDataSource";
 import { useViewCamera } from "./cad";
 import { usePlateGirderOptimization } from "../hooks/usePlateGirderOptimization";
 import { isGuestUser } from "../../../utils/auth";

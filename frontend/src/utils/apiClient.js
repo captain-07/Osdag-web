@@ -1,6 +1,7 @@
 import { apiBase } from "../api";
 import { auth } from "../Auth/firebase";
 import { parseApiError } from "./apiError";
+import { TASKS } from "../datasources/endpoints";
 
 export const getAccessToken = async (forceRefresh = false) => {
   const user = auth.currentUser;
@@ -100,7 +101,7 @@ export const apiClient = createApiClient(apiBase);
 
 async function pollTask(taskId, delayMs = 1000, maxRetries = 300) {
   for (let i = 0; i < maxRetries; i++) {
-    const res = await apiClient(`api/tasks/${taskId}/`, { method: "GET" });
+    const res = await apiClient(TASKS.detail(taskId), { method: "GET" });
     const data = await res.json();
     if (data.status === "SUCCESS") {
       return data.result;
@@ -154,7 +155,7 @@ export function subscribeToTask(taskId, { onProgress } = {}) {
               resolve(data.result);
             } else {
               console.log(`Task ${taskId} succeeded. Fetching result via HTTP...`);
-              apiClient(`api/tasks/${taskId}/`, { method: "GET" })
+              apiClient(TASKS.detail(taskId), { method: "GET" })
                 .then((res) => res.json())
                 .then((taskData) => {
                   if (taskData.status === "SUCCESS") {

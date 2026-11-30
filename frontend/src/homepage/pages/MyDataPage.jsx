@@ -298,7 +298,7 @@ const MyDataPage = () => {
   // Download project as .osi file
   const handleDownloadOsi = async (projectId, projectName) => {
     try {
-      const response = await apiClient(`api/projects/${projectId}/osi`, { method: "GET" });
+      const response = await apiClient(PROJECTS.osi(projectId), { method: "GET" });
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -397,7 +397,7 @@ const MyDataPage = () => {
           toast.error(getErrorMessage(data, "Failed to delete project"));
         }
       } else if (itemType === "material") {
-        const url = MATERIALS.delete(itemId);
+        const url = MATERIALS.detail(itemId);
         const response = await apiClient(url, { method: "DELETE" });
         const data = await response.json();
         if (data.success) {
@@ -494,7 +494,7 @@ const MyDataPage = () => {
       };
 
       try {
-        const url = `api/materialDetails/${itemData.id}/`;
+        const url = MATERIALS.detail(itemData.id);
         const response = await apiClient(url, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },

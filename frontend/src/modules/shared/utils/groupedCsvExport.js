@@ -3,7 +3,7 @@
  *
  * Human-readable sections with Label and Value columns.
  */
-import { triggerBrowserDownload } from "../../../datasources/sectionsDataSource";
+import { triggerBrowserDownload } from "../../../utils/download";
 import { isGuestUser } from "../../../utils/auth";
 import { escapeCsvCell } from "../../../utils/csvUtils";
 import { toDesignDictionary } from "./osiSave";

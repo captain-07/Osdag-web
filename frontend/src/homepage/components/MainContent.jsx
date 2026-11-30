@@ -3,7 +3,7 @@ import DashboardSectionCard from './DashboardSectionCard';
 import ProjectsListCard from './ProjectsListCard';
 import ModulesListCard from './ModulesListCard';
 import { isGuestUser } from '../../utils/auth';
-import { listProjects, deleteProject as deleteProjectApi } from "../../datasources/projectsDataSource";
+import { listProjects, deleteProject as deleteProjectApi } from "../../datasources/userDataSource";
 
 const MainContent = () => {
   const isGuest = isGuestUser();
