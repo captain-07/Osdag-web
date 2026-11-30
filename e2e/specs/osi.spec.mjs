@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { test, expect, expectClean } from '../lib/fixtures.mjs';
 import { selectedModules, slugOf } from '../lib/modules.mjs';
-import { clickDesign, clickDesignOrValidation, downloadOsi, loadOsi, openModule, readDock } from '../lib/app.mjs';
+import { clickDesign, downloadOsi, loadOsi, openModule, readDock } from '../lib/app.mjs';
 import { DESKTOP_NAMES, readExamples, selectedExamples } from '../lib/examples.mjs';
 import { openPrefs, readAllTabs } from '../lib/prefs.mjs';
 import { expectSnapshot } from '../lib/snapshots.mjs';
@@ -25,6 +25,22 @@ const changeFirstNumber = async (page) => {
   return null;
 };
 
+test('loading a .osi file runs Design once automatically', async ({ newPage }) => {
+  const module = selectedModules()[0];
+  const source = await newPage();
+  await openModule(source, module);
+  const saved = await downloadOsi(source);
+
+  const page = await newPage();
+  await openModule(page, module);
+  expect(await loadOsi(page, saved.path)).toBe(200);
+  expect(page.__autoDesignOutcome, 'the loaded file submits Design without a click').toBe('request');
+  expect(page.__autoDesignCount, 'exactly one automatic Design request').toBe(1);
+  await page.waitForTimeout(1000);
+  expect(page.__autoDesignCount, 'no duplicate after renders settle').toBe(1);
+  expectClean(page);
+});
+
 for (const module of selectedModules()) {
   test(`save and load round trip [${module.id}]`, async ({ newPage }, testInfo) => {
     const pageA = await newPage();
@@ -44,8 +60,8 @@ for (const module of selectedModules()) {
     await openModule(pageB, module);
     expect(await loadOsi(pageB, saved.path)).toBe(200);
     const rowsAfter = await readDock(pageB);
-    const requestAfter = await clickDesign(pageB);
-
+    const requestAfter = pageB.__autoDesignResult?.request;
+    expect(requestAfter, 'loading the file submitted Design automatically').toBeTruthy();
     expect(requestAfter.body, 'the Design request is the same after loading the file').toEqual(requestBefore.body);
     const rowDiffs = rowsBefore.flatMap((row, index) => {
       const after = rowsAfter[index];
@@ -69,7 +85,8 @@ for (const example of examples) {
     const rows = await readDock(page);
     expect(rows.length).toBeGreaterThan(0);
     // The desktop ships some examples with empty loads: Design then refuses, and the message is what is recorded.
-    const outcome = await clickDesignOrValidation(page);
+    const outcome = page.__autoDesignResult;
+    expect(outcome, 'the loaded example submitted Design automatically').toBeTruthy();
     const name = `${slugOf(example.module)}__${path.basename(example.name, '.osi')}`;
     if (outcome.request) {
       expect(outcome.request.status, 'the server accepts the request an example sends').toBe(202);

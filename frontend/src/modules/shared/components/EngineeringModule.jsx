@@ -104,10 +104,16 @@ export const EngineeringModule = ({
   } = uiContext;
 
   const {
-    handleSubmit, performReset, saveOutput, clearDesignResults, loadSavedOutputs, service,
+    handleSubmit, runAutoDesign, performReset, saveOutput, clearDesignResults, service,
     resetModuleState, refetchModuleOptions, handleCreateDesignReport, handleCancelDesignReport,
     loadOutputs, loadCadModel
   } = actions;
+
+  const osiLoadSeqRef = useRef(0); // Unique token per .osi open, for one-shot auto design
+  const onOsiLoaded = useCallback((state) => {
+    osiLoadSeqRef.current += 1;
+    runAutoDesign(`osi:${osiLoadSeqRef.current}`, state);
+  }, [runAutoDesign]);
 
   const { handleCreateProject, projectCreationModal } = useProjectCreation({
     inputs,
@@ -296,7 +302,7 @@ export const EngineeringModule = ({
     location,
     setInputs,
     setDesignPrefOverrides,
-    loadSavedOutputs,
+    onLoaded: runAutoDesign,
     resetModuleState,
     clearDesignResults,
     resetDocks,
@@ -648,7 +654,7 @@ export const EngineeringModule = ({
         formData.append("file", file);
         const data = await openOsiFile(formData);
         if (data.ok && data.success) {
-          loadStateFromOsi(data.inputs || {}, {
+          const state = loadStateFromOsi(data.inputs || {}, {
             setInputs,
             setDesignPrefOverrides,
             setExtraState,
@@ -659,6 +665,7 @@ export const EngineeringModule = ({
             safeModuleData: contextData || {},
           });
           message.success("Input loaded from OSI");
+          onOsiLoaded(state);
         } else {
           message.error(data.error || "Failed to open OSI file");
         }
@@ -953,6 +960,7 @@ export const EngineeringModule = ({
                 moduleConfig={moduleConfig}
                 extraState={extraState}
                 designPrefOverrides={designPrefOverrides}
+                onOsiLoaded={onOsiLoaded}
               />
             ))}
 

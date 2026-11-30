@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import { message } from "antd";
 <<<<<<< HEAD
 import { toDesignDictionary } from "../utils/osiSave";
@@ -37,7 +37,16 @@ export const DESIGN_STATUS = {
  */
 export const useDesignSubmission = (service, moduleConfig) => {
   const params = useParams();
-  const projectId = params.projectId ? parseInt(params.projectId, 10) : null;
+  const location = useLocation();
+  // A project page may still be addressed as ?projectId= while the loader moves it to the path.
+  const projectId = (() => {
+    for (const raw of [params.projectId, new URLSearchParams(location.search).get("projectId")]) {
+      if (raw == null || raw === "") continue;
+      const value = parseInt(raw, 10);
+      if (!Number.isNaN(value)) return value;
+    }
+    return null;
+  })();
   const [designData, setDesignData] = useState({});
   const [designLogs, setDesignLogs] = useState([]);
   const [cadModelPaths, setCadModelPaths] = useState({});

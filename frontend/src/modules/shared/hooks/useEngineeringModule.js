@@ -7,6 +7,7 @@ import { useEngineeringService } from "./useEngineeringService";
 import { useModuleData } from "./useModuleData";
 import { useModuleForm } from "./useModuleForm";
 import { useDesignSubmission } from "./useDesignSubmission";
+import { useAutoDesign } from "./useAutoDesign";
 import { useNavigationGuard } from "./useNavigationGuard";
 import { useDependentData } from "./useDependentData";
 import { useDesignReport } from "./useDesignReport";
@@ -94,6 +95,12 @@ export const useEngineeringModule = (moduleConfig) => {
     clearFieldError,
   } = useDesignSubmission(service, moduleConfig);
 
+  const runAutoDesign = useAutoDesign({
+    submitDesign,
+    clearDesignResults: clearDesignResultsState,
+    moduleData,
+  });
+
   const {
     inputs,
     setInputs,
@@ -121,7 +128,7 @@ export const useEngineeringModule = (moduleConfig) => {
     updateSelectedItems,
     toggleAllSelected,
     resetFormState,
-  } = useModuleForm(moduleConfig, moduleData);
+  } = useModuleForm(moduleConfig, moduleData, { onStateLoaded: runAutoDesign });
 
   useDesignPrefSync({
     moduleConfig,
@@ -291,6 +298,7 @@ export const useEngineeringModule = (moduleConfig) => {
     // 5. Actions / Handlers
     actions: {
       handleSubmit,
+      runAutoDesign,
       handleQuitClick,
       performReset,
       saveOutput,

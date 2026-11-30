@@ -186,6 +186,22 @@ describe("useModuleForm prefill from a file", () => {
     expect(sessionStorage.getItem(key)).toBeNull();
   });
 
+  it("hands the parsed state to the auto-design callback once, token first", () => {
+    const onStateLoaded = vi.fn();
+    sessionStorage.setItem(key, JSON.stringify(dictionary));
+    const view = renderHook(() =>
+      useModuleForm(finPlate, { loadingOptions: false, ...LISTS }, { onStateLoaded }),
+    );
+
+    expect(onStateLoaded).toHaveBeenCalledTimes(1);
+    const [token, state] = onStateLoaded.mock.calls[0];
+    expect(token).toMatch(/^prefill:/);
+    expect(state.inputs).toMatchObject({ material: GRADE, load_shear: "123" });
+
+    view.rerender();
+    expect(onStateLoaded).toHaveBeenCalledTimes(1);
+  });
+
   it("waits while the option lists are loading", () => {
     sessionStorage.setItem(key, JSON.stringify(dictionary));
     const view = setup(finPlate, { loadingOptions: true });

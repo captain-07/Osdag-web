@@ -114,7 +114,7 @@ The main orchestrator. It imports context APIs and initiates local state coordin
 
 ### 2. `useModuleForm.js`
 Manages inputs, dropdown choices, customization selection checkboxes, and modal overlays:
-* **OSI Loading**: Uses `loadStateFromOsi` on initial render to translate and map imported file keys to React forms.
+* **OSI Loading**: Uses `loadStateFromOsi` on initial render to translate and map imported file keys to React forms. The loader returns the parsed state, which `useEngineeringModule` passes to `useAutoDesign`: every successful project or `.osi` load then runs the existing design submission once, identified by a load token so StrictMode and re-renders cannot duplicate it.
 * **Default Seeding**: Ensures dropdown selectors fallback to first available database options if not prefilled.
 * **Overrides Cache**: Stores temporary preferences modifications within `designPrefOverrides` prior to submission.
 
