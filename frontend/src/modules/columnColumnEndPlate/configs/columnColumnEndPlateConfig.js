@@ -30,7 +30,7 @@ import {
 import { applyFieldLists } from "../../shared/utils/fieldLists";
 
 export const columnColumnEndPlateConfig = {
-  sessionName: "Column Column End Plate Connection",
+  defaultProjectName: "Column Column End Plate Connection",
   designType: KEY_DISP_COLUMNENDPLATE,
   cameraKey: "ColumnColumnEndPlate",
   cadOptions: ["Model", "Column", "EndPlate"],

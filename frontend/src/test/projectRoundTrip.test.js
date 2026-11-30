@@ -115,8 +115,8 @@ describe("project round trip: the design request after save and reopen", () => {
     const file = saveProject({ config, ...before }, saved);
     expect(file).toMatchObject({ "Member.Material": "E 350 (Fe 490)", "Optimum.Class": "No", "Effective.Area_Para": "0.8", "Length.Overwrite": "1.1" });
     const state = reopen(config, file);
-    const prefConfig = getDesignPrefConfig(config.sessionName);
-    expect(prefConfig.getInitialPrefs({ ...state.inputs, ...state.designPrefOverrides }, config.sessionName)).toEqual(saved);
+    const prefConfig = getDesignPrefConfig(config.designType);
+    expect(prefConfig.getInitialPrefs({ ...state.inputs, ...state.designPrefOverrides }, config.designType)).toEqual(saved);
     expect(designRequest(config, state)).toEqual(designRequest(config, { ...before, designPrefOverrides: saved }));
   });
 });

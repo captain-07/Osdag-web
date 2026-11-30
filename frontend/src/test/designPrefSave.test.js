@@ -15,7 +15,7 @@ import { buildPrefDraft, findEmptyPrefField } from "../modules/shared/utils/desi
 
 describe("Additional Inputs: Save works straight after opening", () => {
   for (const { name, config, fill } of MODULES) {
-    const module = config.sessionName;
+    const module = config.designType;
     const resolved = { ...config.defaultInputs, ...(fill || {}), ...(openDefaults[module] || {}) };
 
     it(`${name}: the opened state has no empty field`, () => {

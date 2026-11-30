@@ -227,7 +227,7 @@ describe("plate girder tab rows against the core's keys", () => {
 describe.each(Object.entries(TABS))("%s tab rows against the core's keys", (tabName, tab) => {
   const modules = MODULES.filter(
     ({ config }) =>
-      getDesignPrefTabs(config.sessionName).some(({ id }) => id === tab.id) && coreKeys(config.designType, tabName).length > 0,
+      getDesignPrefTabs(config.designType).some(({ id }) => id === tab.id) && coreKeys(config.designType, tabName).length > 0,
   );
 
   it("is compared for most modules", () => {
@@ -235,7 +235,7 @@ describe.each(Object.entries(TABS))("%s tab rows against the core's keys", (tabN
   });
 
   it.each(modules.map(({ name, config }) => [name, config]))("%s", (name, config) => {
-    const web = webKeys(tab, config.sessionName);
+    const web = webKeys(tab, config.designType);
     const core = coreKeys(config.designType, tabName);
     const known = KNOWN_DIFFERENCES[`${name}|${tabName}`] ?? { webOnly: [], coreOnly: [] };
     expect({

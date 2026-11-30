@@ -29,7 +29,7 @@ export function prefTabIdForCoreKey(config, coreKey) {
   const entry = (DESIGN_PREF_TABLES[config.designType]?.prefTabs || []).find(([, , keys]) => (keys || []).includes(coreKey));
   if (!entry) return null;
   const wanted = normalTabName(entry[0]);
-  const tab = getDesignPrefTabs(config.sessionName).find((candidate) => normalTabName(candidate.name) === wanted);
+  const tab = getDesignPrefTabs(config.designType).find((candidate) => normalTabName(candidate.name) === wanted);
   return tab ? tab.id : null;
 }
 

@@ -134,7 +134,7 @@ describe("core keys to form fields", () => {
 
 describe("Additional Inputs keys name their tab", () => {
   const finPlate = MODULES.find((m) => m.name === "fin plate").config;
-  const tabName = (config, key) => getDesignPrefTabs(config.sessionName).find((tab) => tab.id === prefTabIdForCoreKey(config, key))?.name;
+  const tabName = (config, key) => getDesignPrefTabs(config.designType).find((tab) => tab.id === prefTabIdForCoreKey(config, key))?.name;
 
   it("finds the tab of a row by the core's tab names", () => {
     expect(tabName(finPlate, KEY_DP_BOLT_HOLE_TYPE)).toBe("Bolt");
@@ -144,7 +144,7 @@ describe("Additional Inputs keys name their tab", () => {
   });
 
   it.each(MODULES.map((m) => [m.name, m.config]))("%s: every row the core lists is on one of the module's tabs", (_name, config) => {
-    const shown = new Set(getDesignPrefTabs(config.sessionName).map((tab) => tab.id));
+    const shown = new Set(getDesignPrefTabs(config.designType).map((tab) => tab.id));
     for (const [tabTitle, , keys] of DESIGN_PREF_TABLES[config.designType].prefTabs) {
       for (const key of keys) {
         const id = prefTabIdForCoreKey(config, key);

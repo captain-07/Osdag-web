@@ -66,7 +66,7 @@ const MATERIALS = [
   { id: 2, Grade: "E 350 (Fe 490)", Ultimate_Tensile_Stress: 490, Yield_Stress_less_than_20: 350, Yield_Stress_between_20_and_neg40: 330, Yield_Stress_greater_than_40: 320 },
 ];
 const dock = (changes = {}) => ({ ...plateGirderConfig.defaultInputs, ...changes });
-const SESSION = plateGirderConfig.sessionName;
+const SESSION = plateGirderConfig.designType;
 
 describe("Girder Properties tab", () => {
   const show = (props = {}) =>

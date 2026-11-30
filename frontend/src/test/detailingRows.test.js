@@ -16,7 +16,7 @@ import { caseState, designRequest } from "./cases/shared";
 const SAVED = { detailing_gap: "5", detailing_edge_type: "Sheared or hand flame cut", detailing_corr_status: "Yes" };
 const request = (module, prefs) => designRequest(module.config, { ...caseState(module, "all"), designPrefOverrides: prefs });
 const initialPrefs = (module) =>
-  getDesignPrefConfig(module.config.sessionName).getInitialPrefs({ ...module.config.defaultInputs, ...SAVED }, module.config.sessionName);
+  getDesignPrefConfig(module.config.designType).getInitialPrefs({ ...module.config.defaultInputs, ...SAVED }, module.config.designType);
 
 describe.each(["beam-beam cover plate welded", "column-column cover plate welded"])("%s", (name) => {
   const module = MODULES.find((m) => m.name === name);

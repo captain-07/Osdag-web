@@ -22,6 +22,13 @@ import DetailingSectionModal from "../modules/shared/components/DetailingSection
 import FlexureOptimizationSectionModal from "../modules/shared/components/FlexureOptimizationSectionModal";
 import WeldSectionModal from "../modules/shared/components/WeldSectionModal";
 import {
+  KEY_DISP_BASE_PLATE,
+  KEY_DISP_BUTTJOINTBOLTED,
+  KEY_DISP_BUTTJOINTWELDED,
+  KEY_DISP_LAPJOINTBOLTED,
+  KEY_DISP_LAPJOINTWELDED,
+} from "../constants/generated/coreKeys";
+import {
   ALLOW_CLASS_OPTIONS,
   BASE_PLATE_ANALYSIS_OPTIONS,
   BOLT_TENSION_TYPE_OPTIONS,
@@ -45,7 +52,7 @@ import {
 } from "./componentHarness";
 
 const texts = (options) => options.map((option) => option.text);
-const SIMPLE_JOINTS = ["Butt Joint Bolted", "Butt Joint Welded", "Lap Joint Bolted", "Lap Joint Welded"];
+const SIMPLE_JOINTS = [KEY_DISP_BUTTJOINTBOLTED, KEY_DISP_BUTTJOINTWELDED, KEY_DISP_LAPJOINTBOLTED, KEY_DISP_LAPJOINTWELDED];
 
 describe("Bolt tab", () => {
   const initial = { bolt_tension_type: "Non pre-tensioned", bolt_hole_type: "Over-sized", bolt_slip_factor: "0.33" };
@@ -98,7 +105,7 @@ describe("Weld tab", () => {
     expect(shownIn("Type of Weld Fabrication")).toBe("Field weld");
   });
 
-  it.each(["Butt Joint Welded", "Lap Joint Welded"])("%s offers Weld.Type spellings and no description", (module) => {
+  it.each([KEY_DISP_BUTTJOINTWELDED, KEY_DISP_LAPJOINTWELDED])("%s offers Weld.Type spellings and no description", (module) => {
     show(module);
     expect(rowLabels()[0]).toBe("Type");
     expect(texts(optionsOf("Type"))).toEqual(WELD_TYPE_OPTIONS);
@@ -173,15 +180,15 @@ describe("Detailing tab", () => {
       unmount();
     }
     expect(labels).toEqual({
-      "Butt Joint Bolted": ["Edge Preparation Method"],
-      "Butt Joint Welded": ["Edge Preparation Method", KEY_DISP_DP_DETAILING_PACKING_PLATE],
-      "Lap Joint Bolted": ["Edge Preparation Method"],
-      "Lap Joint Welded": ["Edge Preparation Method"],
+      [KEY_DISP_BUTTJOINTBOLTED]: ["Edge Preparation Method"],
+      [KEY_DISP_BUTTJOINTWELDED]: ["Edge Preparation Method", KEY_DISP_DP_DETAILING_PACKING_PLATE],
+      [KEY_DISP_LAPJOINTBOLTED]: ["Edge Preparation Method"],
+      [KEY_DISP_LAPJOINTWELDED]: ["Edge Preparation Method"],
     });
   });
 
   it("offers the two edge preparation methods and Yes and No", () => {
-    show("Butt Joint Welded");
+    show(KEY_DISP_BUTTJOINTWELDED);
     expect(texts(optionsOf("Edge Preparation Method"))).toEqual([
       "Sheared or hand flame cut",
       "Rolled, machine-flame cut, sawn and planed",
@@ -203,7 +210,7 @@ describe("Detailing tab", () => {
   });
 
   it("writes the packing plate of the welded butt joint", () => {
-    show("Butt Joint Welded");
+    show(KEY_DISP_BUTTJOINTWELDED);
     pick(KEY_DISP_DP_DETAILING_PACKING_PLATE, "Yes");
     expect(prefsNow().detailing_packing_plate).toBe("Yes");
   });
@@ -249,7 +256,7 @@ describe("Design tab", () => {
   });
 
   it("gives the base plate a Base Plate Analysis row next to the design method", () => {
-    show("Base Plate");
+    show(KEY_DISP_BASE_PLATE);
     expect(rowLabels()).toEqual(["Design Method", KEY_DISP_DP_DESIGN_BASE_PLATE]);
     expect(texts(optionsOf(KEY_DISP_DP_DESIGN_BASE_PLATE))).toEqual(BASE_PLATE_ANALYSIS_OPTIONS);
     pick(KEY_DISP_DP_DESIGN_BASE_PLATE, BASE_PLATE_ANALYSIS_OPTIONS[0]);
@@ -262,7 +269,7 @@ describe("Design tab", () => {
   });
 
   it("changes nothing when the dialog is locked", () => {
-    show("Base Plate", { isInputLocked: true });
+    show(KEY_DISP_BASE_PLATE, { isInputLocked: true });
     expect(isSelectDisabled("Design Method")).toBe(true);
     expect(isSelectDisabled(KEY_DISP_DP_DESIGN_BASE_PLATE)).toBe(true);
   });

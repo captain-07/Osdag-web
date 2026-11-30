@@ -11,6 +11,7 @@ import {
   KEY_CONNECTOR_MATERIAL,
   KEY_DISP_FINPLATE,
   KEY_DISP_FLEXURE4,
+  KEY_DISP_LAPJOINTBOLTED,
   KEY_DISP_TENSION_BOLTED,
   KEY_DP_BOLT_HOLE_TYPE,
   KEY_MATERIAL,
@@ -62,7 +63,7 @@ const sharedWithOtherValue = (config, state, field) =>
     ),
   );
 
-describe.each(MODULES.map((m) => [m.config.sessionName, m.config]))("%s", (_name, config) => {
+describe.each(MODULES.map((m) => [m.config.designType, m.config]))("%s", (_name, config) => {
   it("is addressed by the desktop module id the core has tables for", () => {
     expect(prefSyncModuleId(config)).toBe(config.defaultInputs.module);
     expect(DESIGN_PREF_TABLES[prefSyncModuleId(config)]).toBeDefined();
@@ -138,7 +139,7 @@ describe("the request", () => {
   });
 
   it("sends the pref material rows under their meaning even where the module declares them as feeding nothing", () => {
-    const lapJoint = MODULES.find((m) => m.config.sessionName === "Lap Joint Bolted").config;
+    const lapJoint = MODULES.find((m) => m.config.designType === KEY_DISP_LAPJOINTBOLTED).config;
     const core = stateToCore(lapJoint, { connector_material: GRADE, supporting_material: GRADE, material: "E 250 (Fe 410 W)A" });
     expect(core[KEY_CONNECTOR_MATERIAL]).toBe(GRADE);
     expect(core[KEY_SUPTNGSEC_MATERIAL]).toBe(GRADE);

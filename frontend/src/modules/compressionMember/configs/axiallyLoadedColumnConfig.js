@@ -32,7 +32,7 @@ import {
 import { prefText } from "../../shared/utils/prefValue";
 import { applyFieldLists } from "../../shared/utils/fieldLists";
 export const axiallyLoadedColumnConfig = {
-  sessionName: "Axially Loaded Column",
+  defaultProjectName: "Axially Loaded Column",
   designType: KEY_DISP_COMPRESSION_COLUMN,
   cameraKey: "AxiallyLoadedColumn",
   cadOptions: ["Model"],

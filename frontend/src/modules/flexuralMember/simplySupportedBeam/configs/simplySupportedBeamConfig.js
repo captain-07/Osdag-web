@@ -30,7 +30,7 @@ import { MATERIAL_CORE_KEYS, PREF_CORE_KEYS } from "../../../shared/config/prefC
 import { prefText } from "../../../shared/utils/prefValue";
 import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const simplySupportedBeamConfig = {
-  sessionName: "Simply Supported Beam Design",
+  defaultProjectName: "Simply Supported Beam Design",
   designType: KEY_DISP_FLEXURE,
   cameraKey: "FlexuralMember", 
   cadOptions: ["Model"],

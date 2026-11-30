@@ -1,11 +1,5 @@
 {
- "Axially Loaded Column": {
-  "connector_material": "E 250 (Fe 410 W)A",
-  "design_method": "Limit State Design",
-  "supported_material": "E 250 (Fe 410 W)A",
-  "supporting_material": "E 250 (Fe 410 W)A"
- },
- "Base Plate": {
+ "Base Plate Connection": {
   "Base_Plate.Material": "E 250 (Fe 410 W)A",
   "design_method": "Limit State Design",
   "DesignPreferences.Anchor_Bolt.Friction_coefficient": "0.3",
@@ -27,20 +21,7 @@
   "weld_fab": "Shop Weld",
   "weld_material_grade": "410"
  },
- "Beam Beam End Plate Connection": {
-  "bolt_hole_type": "Standard",
-  "bolt_slip_factor": "0.3",
-  "bolt_tension_type": "Non pre-tensioned",
-  "connector_material": "E 250 (Fe 410 W)A",
-  "design_method": "Limit State Design",
-  "detailing_corr_status": "No",
-  "detailing_edge_type": "Sheared or hand flame cut",
-  "detailing_gap": "10",
-  "supported_material": "E 250 (Fe 410 W)A",
-  "weld_fab": "Shop Weld",
-  "weld_material_grade": "410"
- },
- "Beam Cover Plate Bolted Connection": {
+ "Beam-to-Beam Cover Plate Bolted Connection": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Pre-tensioned",
@@ -52,7 +33,7 @@
   "supported_material": "E 250 (Fe 410 W)A",
   "weld_fab": "Shop Weld"
  },
- "Beam Cover Plate Welded Connection": {
+ "Beam-to-Beam Cover Plate Welded Connection": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Pre-tensioned",
@@ -65,7 +46,20 @@
   "weld_fab": "Shop Weld",
   "weld_material_grade": "290"
  },
- "Beam to Column End Plate Connection": {
+ "Beam-to-Beam End Plate Connection": {
+  "bolt_hole_type": "Standard",
+  "bolt_slip_factor": "0.3",
+  "bolt_tension_type": "Non pre-tensioned",
+  "connector_material": "E 250 (Fe 410 W)A",
+  "design_method": "Limit State Design",
+  "detailing_corr_status": "No",
+  "detailing_edge_type": "Sheared or hand flame cut",
+  "detailing_gap": "10",
+  "supported_material": "E 250 (Fe 410 W)A",
+  "weld_fab": "Shop Weld",
+  "weld_material_grade": "410"
+ },
+ "Beam-to-Column End Plate Connection": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Non pre-tensioned",
@@ -79,14 +73,14 @@
   "weld_fab": "Shop Weld",
   "weld_material_grade": "290"
  },
- "Butt Joint Bolted": {
+ "Butt Joint Bolted Connection": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Non pre-tensioned",
   "detailing_edge_type": "Sheared or hand flame cut",
   "detailing_packing_plate": "Yes"
  },
- "Butt Joint Welded": {
+ "Butt Joint Welded Connection": {
   "detailing_edge_type": "Sheared or hand flame cut",
   "detailing_packing_plate": "Yes",
   "weld_material_grade": "410"
@@ -105,19 +99,7 @@
   "weld_fab": "Shop Weld",
   "weld_material_grade": "410"
  },
- "Column Column End Plate Connection": {
-  "bolt_hole_type": "Standard",
-  "bolt_slip_factor": "0.3",
-  "bolt_tension_type": "Pre-tensioned",
-  "connector_material": "E 250 (Fe 410 W)A",
-  "design_method": "Limit State Design",
-  "detailing_corr_status": "No",
-  "detailing_edge_type": "Sheared or hand flame cut",
-  "detailing_gap": "10",
-  "supporting_material": "E 250 (Fe 410 W)A",
-  "weld_fab": "Shop Weld"
- },
- "Column Cover Plate Bolted Connection": {
+ "Column-to-Column Cover Plate Bolted Connection": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Pre-tensioned",
@@ -129,7 +111,7 @@
   "supporting_material": "E 250 (Fe 410 W)A",
   "weld_fab": "Shop Weld"
  },
- "Column Cover Plate Welded Connection": {
+ "Column-to-Column Cover Plate Welded Connection": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Pre-tensioned",
@@ -141,6 +123,24 @@
   "supporting_material": "E 165 (Fe 290)",
   "weld_fab": "Shop Weld",
   "weld_material_grade": "290"
+ },
+ "Column-to-Column End Plate Connection": {
+  "bolt_hole_type": "Standard",
+  "bolt_slip_factor": "0.3",
+  "bolt_tension_type": "Pre-tensioned",
+  "connector_material": "E 250 (Fe 410 W)A",
+  "design_method": "Limit State Design",
+  "detailing_corr_status": "No",
+  "detailing_edge_type": "Sheared or hand flame cut",
+  "detailing_gap": "10",
+  "supporting_material": "E 250 (Fe 410 W)A",
+  "weld_fab": "Shop Weld"
+ },
+ "Columns with known support conditions": {
+  "connector_material": "E 250 (Fe 410 W)A",
+  "design_method": "Limit State Design",
+  "supported_material": "E 250 (Fe 410 W)A",
+  "supporting_material": "E 250 (Fe 410 W)A"
  },
  "Fin Plate Connection": {
   "bolt_hole_type": "Standard",
@@ -156,6 +156,14 @@
   "weld_fab": "Shop Weld",
   "weld_material_grade": "290"
  },
+ "Flexural Members - Cantilever": {
+  "design_method": "Limit State Design",
+  "supporting_material": "E 250 (Fe 410 W)A"
+ },
+ "Flexural Members - Simply Supported": {
+  "design_method": "Limit State Design",
+  "supporting_material": "E 250 (Fe 410 W)A"
+ },
  "Header Plate Connection": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
@@ -170,21 +178,17 @@
   "weld_fab": "Shop Weld",
   "weld_material_grade": "410"
  },
- "Lap Joint Bolted": {
+ "Lap Joint Bolted Connection": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Non pre-tensioned",
   "detailing_edge_type": "Sheared or hand flame cut"
  },
- "Lap Joint Welded": {
+ "Lap Joint Welded Connection": {
   "detailing_edge_type": "Sheared or hand flame cut",
   "weld_material_grade": "410"
  },
- "On Cantilever Beam Design": {
-  "design_method": "Limit State Design",
-  "supporting_material": "E 250 (Fe 410 W)A"
- },
- "Plate Girder Design": {
+ "PLATE GIRDER": {
   "design_method": "Limit State Design",
   "girder_material": "E 250 (Fe 410 W)A"
  },
@@ -201,10 +205,6 @@
   "supporting_material": "E 250 (Fe 410 W)A",
   "weld_fab": "Shop Weld",
   "weld_material_grade": "410"
- },
- "Simply Supported Beam Design": {
-  "design_method": "Limit State Design",
-  "supporting_material": "E 250 (Fe 410 W)A"
  },
  "Struts Bolted to End Gusset": {
   "bolt_hole_type": "Standard",
@@ -225,7 +225,7 @@
   "weld_fab": "Shop Weld",
   "weld_material_grade": "410"
  },
- "Tension Member Bolted Design": {
+ "Tension Member Design - Bolted to End Gusset": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Pre-tensioned",
@@ -238,7 +238,7 @@
   "weld_fab": "Shop Weld",
   "weld_material_grade": "410"
  },
- "Tension Member Welded Design": {
+ "Tension Member Design - Welded to End Gusset": {
   "bolt_hole_type": "Standard",
   "bolt_slip_factor": "0.3",
   "bolt_tension_type": "Pre-tensioned",

@@ -2,7 +2,7 @@ import { makeCoverPlateWeldedConfig } from '../../shared/config/coverPlateConfig
 import { KEY_DISP_COLUMNCOVERPLATEWELD } from "../../../constants/generated/coreKeys";
 
 export const coverPlateWeldedConfig = makeCoverPlateWeldedConfig({
-  sessionName: "Column Cover Plate Welded Connection",
+  defaultProjectName: "Column Cover Plate Welded Connection",
   designType: KEY_DISP_COLUMNCOVERPLATEWELD,
   cadOptions: ["Model", "Column", "CoverPlate"],
   memberMaterialField: "supporting_material",

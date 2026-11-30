@@ -25,7 +25,7 @@ import { validateRequiredFields } from '../../../shared/utils/validation';
 import { makePayloadBuilder } from "../../../shared/utils/buildPayload";
 import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const boltedToEndConfig = {
-  sessionName: "Tension Member Bolted Design",
+  defaultProjectName: "Tension Member Bolted Design",
   designType: KEY_DISP_TENSION_BOLTED,
   cameraKey: "TensionMember",
   cadOptions: ["Model", "Member", "Plate"],

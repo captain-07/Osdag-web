@@ -33,7 +33,6 @@ import {
 } from "../../../../constants/generated/coreKeys";
 import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const finPlateConfig = {
-  sessionName: KEY_DISP_FINPLATE,
   designType: KEY_DISP_FINPLATE,
   cameraKey: KEY_DISP_FINPLATE,
   cadOptions: ["Model", "Beam", "Column", "Plate"],

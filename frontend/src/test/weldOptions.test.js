@@ -34,7 +34,7 @@ describe("weld options are the core's spellings", () => {
   });
 
   for (const { name, config } of MODULES) {
-    const module = config.sessionName;
+    const module = config.designType;
     const accepted = acceptedFor(config);
 
     if (hasWeldTab(module)) {
@@ -60,12 +60,12 @@ describe("a desktop .osi shows its weld fabrication as selected", () => {
     const entry = MODULES.find((m) => m.config.designType === module);
     if (!entry) continue;
     const key = [KEY_DP_WELD_FAB, KEY_DP_WELD_TYPE].find((k) => typeof payload[k] === "string" && ["Shop Weld", "Field weld", "Shop weld"].includes(payload[k]));
-    if (!key || !hasWeldTab(entry.config.sessionName)) continue;
+    if (!key || !hasWeldTab(entry.config.designType)) continue;
     it(`${file} (${module}): ${key} "${payload[key]}" is one of the options`, () => {
       const { state, options } = formRecorder(entry.config, LISTS);
       loadStateFromOsi(payload, { ...options, moduleConfig: entry.config, safeModuleData: LISTS });
       const shown = { ...state.inputs, ...state.designPrefOverrides }.weld_fab;
-      expect(weldOptionsFor(entry.config.sessionName)).toContain(shown);
+      expect(weldOptionsFor(entry.config.designType)).toContain(shown);
       expect(shown).toBe(payload[key]);
     });
   }

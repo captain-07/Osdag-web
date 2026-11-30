@@ -1,10 +1,11 @@
 import { Select, Input } from "antd";
 import GenericConfigView from "./GenericConfigView";
 import { weldOptionsFor } from "../config/prefOptions";
+import { KEY_DISP_BUTTJOINTWELDED, KEY_DISP_LAPJOINTWELDED } from "../../../constants/generated/coreKeys";
 
 const { Option } = Select;
 
-const SIMPLE_CONNECTION_WELD_MODULES = ["Butt Joint Welded", "Lap Joint Welded"];
+const SIMPLE_CONNECTION_WELD_MODULES = [KEY_DISP_BUTTJOINTWELDED, KEY_DISP_LAPJOINTWELDED];
 
 const WeldSectionModal = ({
   module,

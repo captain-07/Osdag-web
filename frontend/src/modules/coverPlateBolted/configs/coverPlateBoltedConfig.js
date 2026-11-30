@@ -2,7 +2,7 @@ import { makeCoverPlateBoltedConfig } from '../../shared/config/coverPlateConfig
 import { KEY_DISP_BEAMCOVERPLATE } from "../../../constants/generated/coreKeys";
 
 export const coverPlateBoltedConfig = makeCoverPlateBoltedConfig({
-  sessionName: "Beam Cover Plate Bolted Connection",
+  defaultProjectName: "Beam Cover Plate Bolted Connection",
   designType: KEY_DISP_BEAMCOVERPLATE,
   cadOptions: ["Model", "Beam", "CoverPlate"],
   memberMaterialField: "supported_material",

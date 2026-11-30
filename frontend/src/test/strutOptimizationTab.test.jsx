@@ -39,7 +39,7 @@ import { PrefTabHost, optionsOf, pick, prefsNow, rowLabels, shownIn, textInputOf
 const OPTIMIZATION_TAB = 12;
 const module = MODULES.find((m) => m.name === "struts welded");
 const { config } = module;
-const prefConfig = getDesignPrefConfig(config.sessionName);
+const prefConfig = getDesignPrefConfig(config.designType);
 const tables = DESIGN_PREF_TABLES[config.designType];
 
 const FIELD_KEYS = {
@@ -53,13 +53,13 @@ const FIELD_KEYS = {
 };
 const PROFILES = [STRUT_PROFILE_ANGLES, STRUT_PROFILE_SAME_SIDE, STRUT_PROFILE_OPPOSITE_SIDE];
 
-const show = (profile, initial = prefConfig.getInitialPrefs({ ...config.defaultInputs, section_profile: profile }, config.sessionName)) =>
+const show = (profile, initial = prefConfig.getInitialPrefs({ ...config.defaultInputs, section_profile: profile }, config.designType)) =>
   render(<PrefTabHost Tab={StrutOptimizationSectionModal} profile={profile} initial={initial} isInputLocked={false} />);
 
 describe("welded strut Optimization tab: tabs and keys", () => {
   it("is the tab list of the core: Angle Section, Optimization, Weld, Design", () => {
-    expect(getDesignPrefTabs(config.sessionName).map((tab) => tab.name)).toEqual(["Angle Section", "Optimization", "Weld", "Design"]);
-    expect(getDesignPrefTabs(config.sessionName).map((tab) => tab.id)).toContain(OPTIMIZATION_TAB);
+    expect(getDesignPrefTabs(config.designType).map((tab) => tab.name)).toEqual(["Angle Section", "Optimization", "Weld", "Design"]);
+    expect(getDesignPrefTabs(config.designType).map((tab) => tab.id)).toContain(OPTIMIZATION_TAB);
   });
 
   it("holds exactly the keys the core lists on its Optimization tab", () => {
@@ -149,7 +149,7 @@ describe("welded strut Optimization tab: rows per profile (the core's tab is bui
 describe("welded strut Optimization tab: defaults", () => {
   it("starts with the core's values for each profile", () => {
     for (const profile of PROFILES) {
-      const prefs = prefConfig.getInitialPrefs({ ...config.defaultInputs, section_profile: profile }, config.sessionName);
+      const prefs = prefConfig.getInitialPrefs({ ...config.defaultInputs, section_profile: profile }, config.designType);
       const layout = strutOptimizationLayout(profile);
       expect(prefs, profile).toMatchObject({
         allow_ur: "1.0",
@@ -168,19 +168,19 @@ describe("welded strut Optimization tab: defaults", () => {
   it("gives a load type the profile does not offer way to the profile's own", () => {
     const prefs = prefConfig.getInitialPrefs(
       { ...config.defaultInputs, section_profile: STRUT_PROFILE_SAME_SIDE, load_type: STRUT_LOAD_CONCENTRIC },
-      config.sessionName,
+      config.designType,
     );
     expect(prefs.load_type).toBe(STRUT_LOAD_LEG);
   });
 
   it("keeps what was saved", () => {
     const saved = { allow_ur: "0.8", buckling_in_plane: "0.7", load_type: STRUT_LOAD_LEG, bolt_number: "3" };
-    const prefs = prefConfig.getInitialPrefs({ ...config.defaultInputs, section_profile: STRUT_PROFILE_ANGLES, ...saved }, config.sessionName);
+    const prefs = prefConfig.getInitialPrefs({ ...config.defaultInputs, section_profile: STRUT_PROFILE_ANGLES, ...saved }, config.designType);
     expect(prefs).toMatchObject(saved);
   });
 
   it("resets to the profile's defaults", () => {
-    expect(prefConfig.getDefaultPrefs({ section_profile: STRUT_PROFILE_SAME_SIDE }, config.sessionName, {})).toEqual(
+    expect(prefConfig.getDefaultPrefs({ section_profile: STRUT_PROFILE_SAME_SIDE }, config.designType, {})).toEqual(
       strutOptimizationDefaults(STRUT_PROFILE_SAME_SIDE),
     );
   });

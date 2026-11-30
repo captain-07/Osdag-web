@@ -32,7 +32,6 @@ import {
 } from "../../../../constants/generated/coreKeys";
 import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const endPlateConfig = {
-  sessionName: KEY_DISP_HEADERPLATE,
   designType: KEY_DISP_HEADERPLATE,
   cameraKey: KEY_DISP_HEADERPLATE,
   cadOptions: ["Model", "Beam", "Column", "Plate"],

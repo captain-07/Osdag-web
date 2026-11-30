@@ -1,18 +1,27 @@
 import { Select, Input } from "antd";
-import { KEY_DISP_DP_DETAILING_PACKING_PLATE } from "../../../constants/generated/coreKeys";
+import {
+  KEY_DISP_BASE_PLATE,
+  KEY_DISP_BEAMCOVERPLATEWELD,
+  KEY_DISP_BUTTJOINTBOLTED,
+  KEY_DISP_BUTTJOINTWELDED,
+  KEY_DISP_COLUMNCOVERPLATEWELD,
+  KEY_DISP_DP_DETAILING_PACKING_PLATE,
+  KEY_DISP_LAPJOINTBOLTED,
+  KEY_DISP_LAPJOINTWELDED,
+} from "../../../constants/generated/coreKeys";
 
 const { Option } = Select;
 
 const SIMPLE_CONNECTION_MODULES = [
-  "Butt Joint Bolted",
-  "Butt Joint Welded",
-  "Lap Joint Bolted",
-  "Lap Joint Welded",
+  KEY_DISP_BUTTJOINTBOLTED,
+  KEY_DISP_BUTTJOINTWELDED,
+  KEY_DISP_LAPJOINTBOLTED,
+  KEY_DISP_LAPJOINTWELDED,
 ];
 
 // The core's Detailing tab of the welded cover plates is the gap alone, and that of the base plate has no gap.
-const GAP_ONLY_MODULES = ["Beam Cover Plate Welded Connection", "Column Cover Plate Welded Connection"];
-const NO_GAP_MODULES = ["Base Plate"];
+const GAP_ONLY_MODULES = [KEY_DISP_BEAMCOVERPLATEWELD, KEY_DISP_COLUMNCOVERPLATEWELD];
+const NO_GAP_MODULES = [KEY_DISP_BASE_PLATE];
 
 const DetailingSectionModal = ({
   module,
@@ -59,7 +68,7 @@ Specifying whether the members are exposed to corrosive influences, here, only a
               </div>
             </div>
             )}
-            {module === "Butt Joint Welded" && (
+            {module === KEY_DISP_BUTTJOINTWELDED && (
               <div className="input-cont">
                 <h5>{KEY_DISP_DP_DETAILING_PACKING_PLATE}</h5>
                 <div>

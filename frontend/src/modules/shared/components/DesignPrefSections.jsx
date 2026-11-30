@@ -22,6 +22,13 @@ import FlexureOptimizationSectionModal from "./FlexureOptimizationSectionModal";
 import DesignSectionModal from "./DesignSectionModal";
 import { Button, Modal, Spin, message } from "antd";
 import { getDesignPrefConfig, getDesignPrefTabs } from "../config/designPrefModuleConfig";
+import {
+  KEY_DISP_COMPRESSION_COLUMN,
+  KEY_DISP_FLEXURE,
+  KEY_DISP_FLEXURE2,
+  KEY_DISP_PLATE_GIRDER_WELDED,
+  KEY_DISP_STRUT_WELDED_END_GUSSET,
+} from "../../../constants/generated/coreKeys";
 import { dockDriverFields } from "../utils/prefSyncKeys";
 import {
   fetchDesignPrefDefaults,
@@ -39,10 +46,10 @@ import {
 } from "../../flexuralMember/plateGirder/components/PlateGirderPrefTabs";
 
 // The beams show the core's Optimization tab; the other modules with that tab keep the shared one.
-const FLEXURE_BEAM_MODULES = ["Simply Supported Beam Design", "On Cantilever Beam Design"];
+const FLEXURE_BEAM_MODULES = [KEY_DISP_FLEXURE, KEY_DISP_FLEXURE2];
 // The plate girder has its own tabs (Girder Properties, Optimisation, Stiffeners, Additional Girder Data, Deflection).
-const PLATE_GIRDER_MODULE = "Plate Girder Design";
-const STRUT_WELDED_MODULE = "Struts Welded to End Gusset";
+const PLATE_GIRDER_MODULE = KEY_DISP_PLATE_GIRDER_WELDED;
+const STRUT_WELDED_MODULE = KEY_DISP_STRUT_WELDED_END_GUSSET;
 
 // The Angle Section and Channel Section tabs of the tension members and the struts. The dock's section profile
 // decides which of them describes the member; the other one only shows a section of its own table to look at.
@@ -712,13 +719,13 @@ const DesignPrefSections = ({
           )}
           {activeTab === 12 && FLEXURE_BEAM_MODULES.includes(module) && (
             <FlexureOptimizationSectionModal
-              cantilever={module === "On Cantilever Beam Design"}
+              cantilever={module === KEY_DISP_FLEXURE2}
               designPrefInputs={designPrefInputs}
               setDesignPrefInputs={setDesignPrefInputs}
               isInputLocked={isInputLocked}
             />
           )}
-          {activeTab === 12 && module === "Axially Loaded Column" && (
+          {activeTab === 12 && module === KEY_DISP_COMPRESSION_COLUMN && (
             <ColumnOptimizationSectionModal
               designPrefInputs={designPrefInputs}
               setDesignPrefInputs={setDesignPrefInputs}
@@ -738,7 +745,7 @@ const DesignPrefSections = ({
           )}
           {activeTab === 12 &&
             !FLEXURE_BEAM_MODULES.includes(module) &&
-            module !== "Axially Loaded Column" &&
+            module !== KEY_DISP_COMPRESSION_COLUMN &&
             module !== PLATE_GIRDER_MODULE &&
             module !== STRUT_WELDED_MODULE && (
             <OptimizationSectionModal

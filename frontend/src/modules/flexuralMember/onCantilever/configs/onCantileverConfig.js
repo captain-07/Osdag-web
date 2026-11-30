@@ -25,7 +25,7 @@ import { applyFieldLists } from "../../../shared/utils/fieldLists";
 
 
 export const onCantileverConfig = {
-  sessionName: "On Cantilever Beam Design",
+  defaultProjectName: "On Cantilever Beam Design",
   designType: KEY_DISP_FLEXURE2,
   cameraKey: "FlexuralMember",
 

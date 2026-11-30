@@ -19,7 +19,7 @@ import openDefaults from "./fixtures/designPrefOpenDefaults.json";
 const render = (config, prefs) =>
   renderToStaticMarkup(
     createElement(DesignSectionModal, {
-      module: config.sessionName,
+      module: config.designType,
       designPrefInputs: prefs,
       setDesignPrefInputs: () => {},
       isInputLocked: false,
@@ -34,8 +34,8 @@ describe("Design tab of the base plate", () => {
   it("offers the core's one method and starts on it", () => {
     expect(BASE_PLATE_ANALYSIS_OPTIONS).toEqual(["Effective Area Method"]);
     // The dialog opens on what the server's "open" sync took from the core (the form holds no Additional Inputs).
-    const opened = { ...basePlateConfig.defaultInputs, ...openDefaults[basePlateConfig.sessionName] };
-    const prefs = getDesignPrefConfig(basePlateConfig.sessionName).getInitialPrefs(opened, basePlateConfig.sessionName);
+    const opened = { ...basePlateConfig.defaultInputs, ...openDefaults[basePlateConfig.designType] };
+    const prefs = getDesignPrefConfig(basePlateConfig.designType).getInitialPrefs(opened, basePlateConfig.designType);
     expect(BASE_PLATE_ANALYSIS_OPTIONS).toContain(prefs[KEY_DP_DESIGN_BASE_PLATE]);
   });
 

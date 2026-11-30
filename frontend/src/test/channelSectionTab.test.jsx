@@ -79,7 +79,7 @@ function Host({ config, inputs, onOverrides }) {
   );
   return (
     <DesignPrefSections
-      module={config.sessionName}
+      module={config.designType}
       moduleConfig={config}
       inputs={inputs}
       setInputs={vi.fn()}
@@ -128,7 +128,7 @@ const designationShown = (text) => waitFor(() => expect(document.body.textConten
 
 describe.each(Object.entries(MODULES))("%s: the tabs", (name, config) => {
   it("lists the Angle Section and the Channel Section tab, one after the other, as the core does", () => {
-    const names = getDesignPrefTabs(config.sessionName).map((tab) => tab.name);
+    const names = getDesignPrefTabs(config.designType).map((tab) => tab.name);
     expect(names.slice(0, 2)).toEqual(["Angle Section", "Channel Section"]);
     expect(names).toContain("Connector");
   });
@@ -136,7 +136,7 @@ describe.each(Object.entries(MODULES))("%s: the tabs", (name, config) => {
 
 describe("the welded strut has no Channel Section tab", () => {
   it("lists only the Angle Section tab", () => {
-    const names = getDesignPrefTabs(strutsWeldedConfig.sessionName).map((tab) => tab.name);
+    const names = getDesignPrefTabs(strutsWeldedConfig.designType).map((tab) => tab.name);
     expect(names).toContain("Angle Section");
     expect(names).not.toContain("Channel Section");
   });

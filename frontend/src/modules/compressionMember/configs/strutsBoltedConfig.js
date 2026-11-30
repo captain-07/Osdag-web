@@ -39,7 +39,6 @@ import { WEB_IS_LEG_LOADED } from "../../../constants/generated/webKeys";
 import { prefText } from "../../shared/utils/prefValue";
 import { applyFieldLists } from "../../shared/utils/fieldLists";
 export const strutsBoltedConfig = {
-  sessionName: "Struts Bolted to End Gusset",
   designType: KEY_DISP_STRUT_BOLTED_END_GUSSET,
   cameraKey: "CompressionMember",
   cadOptions: ["Model", "Member", "Plate"],

@@ -28,9 +28,9 @@ function getArrayParam(allSelectedFlag, fullList, selectedList) {
 // Butt joint adds a "Cover Plate" splice the lap joint doesn't have (a real
 // structural difference, not just a label) — captured with hasCoverPlate
 // rather than unified away.
-export function makeSimpleConnectionBoltedConfig({ sessionName, designType, hasCoverPlate }) {
+export function makeSimpleConnectionBoltedConfig({ defaultProjectName, designType, hasCoverPlate }) {
     const config = {
-        sessionName,
+        defaultProjectName,
         designType,
         cameraKey: "Connection",
         cadOptions: hasCoverPlate
@@ -169,9 +169,9 @@ export function makeSimpleConnectionBoltedConfig({ sessionName, designType, hasC
 // Shared shape for the 4 SimpleConnection welded configs (butt/lap joint welded).
 // Same hasCoverPlate axis as the bolted pair: butt-welded has a cover plate and
 // sends the packing plate choice when the user saved one.
-export function makeSimpleConnectionWeldedConfig({ sessionName, designType, hasCoverPlate }) {
+export function makeSimpleConnectionWeldedConfig({ defaultProjectName, designType, hasCoverPlate }) {
     const config = {
-        sessionName,
+        defaultProjectName,
         designType,
         cameraKey: "Connection",
         cadOptions: hasCoverPlate

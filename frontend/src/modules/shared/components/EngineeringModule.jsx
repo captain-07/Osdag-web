@@ -1491,7 +1491,7 @@ ${!isMobile ? (docks.output ? 'pr-0' : 'pr-[40px]') : ''}
             className="[&_.ant-modal-header]:bg-transparent [&_.ant-modal-close]:right-4"
           >
             <DesignPrefSections
-              module={moduleConfig.sessionName}
+              module={moduleConfig.designType}
               moduleConfig={moduleConfig}
               inputs={inputs}
               setInputs={setInputs}

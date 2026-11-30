@@ -68,7 +68,7 @@ const getMemberOptionsList = (structureType) => asOptions(memberOptionsFor(struc
 const getSupportingOptionsList = (structureType, memberOption) => asOptions(supportingOptionsFor(structureType, memberOption));
 
 export const plateGirderConfig = {
-  sessionName: "Plate Girder Design",
+  defaultProjectName: "Plate Girder Design",
   designType: KEY_DISP_PLATE_GIRDER_WELDED,
   cameraKey: "FlexuralMember",
   cadOptions: ["Model", "Web", "Top Flange", "Bottom Flange", "Stiffeners"],

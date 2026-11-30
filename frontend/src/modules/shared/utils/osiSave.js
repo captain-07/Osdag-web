@@ -16,7 +16,7 @@ import { KEY_DISP_SEATED_ANGLE } from "../../../constants/generated/coreKeys";
 /** The module id and project name the save sends along with the content. */
 export const getOsiSaveIdentity = ({ moduleConfig, inputs }) => ({
   moduleId: moduleConfig?.designType || inputs?.module || moduleConfig?.cameraKey || KEY_DISP_SEATED_ANGLE,
-  projectName: inputs?.project_name || inputs?.name || moduleConfig?.sessionName || "project",
+  projectName: inputs?.project_name || inputs?.name || moduleConfig?.defaultProjectName || moduleConfig?.designType || "project",
 });
 
 /** The core keys an Additional Inputs entry is saved under: the ones its field declares, none for a name no field declares. */

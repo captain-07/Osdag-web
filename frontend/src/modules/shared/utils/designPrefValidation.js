@@ -3,6 +3,7 @@
  * Keys that name a designation or a type are skipped.
  */
 import {
+  KEY_DISP_BASE_PLATE,
   KEY_DP_DESIGN_METHOD,
   KEY_DP_DETAILING_CORROSIVE_INFLUENCES,
   KEY_DP_DETAILING_EDGE_TYPE,
@@ -13,7 +14,7 @@ import {
 /** What Save sends to the server: the dialog state, plus the Base Plate core-key copies. */
 export function buildPrefDraft(designPrefInputs, module) {
   const draft = { ...designPrefInputs };
-  if (module === "Base Plate") {
+  if (module === KEY_DISP_BASE_PLATE) {
     draft[KEY_DP_WELD_FAB] = draft.weld_fab;
     draft[KEY_DP_WELD_MATERIAL_G_O] = draft.weld_material_grade;
     draft[KEY_DP_DETAILING_EDGE_TYPE] = draft.detailing_edge_type;

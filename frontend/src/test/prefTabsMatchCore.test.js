@@ -35,7 +35,7 @@ describe("Additional Inputs tabs against the core's tabs", () => {
   });
 
   it.each(MODULES.map(({ name, config }) => [name, config]))("%s", (name, config) => {
-    const web = webTabs(config.sessionName);
+    const web = webTabs(config.designType);
     const core = coreTabs(config.designType);
     const difference = { webOnly: sortedDiff(web, core), coreOnly: sortedDiff(core, web) };
     const known = KNOWN_DIFFERENCES[name] ?? { webOnly: [], coreOnly: [] };
@@ -49,13 +49,13 @@ describe("Additional Inputs tabs against the core's tabs", () => {
 
   it("shows the plate girder's tabs in the core's order", () => {
     const { config } = MODULES.find((module) => module.name === "plate girder");
-    expect(webTabs(config.sessionName)).toEqual(coreTabs(config.designType));
+    expect(webTabs(config.designType)).toEqual(coreTabs(config.designType));
   });
 
   it("shows no tab twice", () => {
     for (const { config } of MODULES) {
-      const tabs = webTabs(config.sessionName);
-      expect(new Set(tabs).size, config.sessionName).toBe(tabs.length);
+      const tabs = webTabs(config.designType);
+      expect(new Set(tabs).size, config.designType).toBe(tabs.length);
     }
   });
 });

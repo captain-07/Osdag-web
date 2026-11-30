@@ -142,9 +142,9 @@ describe("cover plates: section tab material", () => {
 
     it(`${name}: the section tab shows the grade that was saved when Additional Inputs opens again`, () => {
       const { config } = moduleNamed(name);
-      const prefConfig = getDesignPrefConfig(config.sessionName);
+      const prefConfig = getDesignPrefConfig(config.designType);
       const saved = { ...config.defaultInputs, material: "E 250 (Fe 410 W)A", [field]: "E 350 (Fe 490)" };
-      expect(prefConfig.getInitialPrefs(saved, config.sessionName)[field]).toBe("E 350 (Fe 490)");
+      expect(prefConfig.getInitialPrefs(saved, config.designType)[field]).toBe("E 350 (Fe 490)");
     });
   }
 });

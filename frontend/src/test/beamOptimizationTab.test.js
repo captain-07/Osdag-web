@@ -31,19 +31,19 @@ const OPTIMIZATION_TAB = 12;
 describe.each(["simply supported beam", "on cantilever"])("%s Optimization tab", (name) => {
   const module = MODULES.find((m) => m.name === name);
   const { config } = module;
-  const prefConfig = getDesignPrefConfig(config.sessionName);
+  const prefConfig = getDesignPrefConfig(config.designType);
   const tables = DESIGN_PREF_TABLES[config.designType];
   const CORE_PREF_KEYS = new Set([...tables.prefTabs.flatMap(([, , keys]) => keys), ...tables.computed]);
   const state = () => ({ ...caseState(module, "all"), designPrefOverrides: {} });
 
   it("is offered, and the dock no longer repeats its fields", () => {
-    expect(getDesignPrefTabs(config.sessionName).map((tab) => tab.id)).toContain(OPTIMIZATION_TAB);
+    expect(getDesignPrefTabs(config.designType).map((tab) => tab.id)).toContain(OPTIMIZATION_TAB);
     const dockFields = config.inputSections.flatMap((section) => section.fields.map((f) => f.key));
     for (const field of Object.keys(FIELD_KEYS)) expect(dockFields).not.toContain(field);
   });
 
   it("starts with the core's defaults, and the request leaves unsaved values to the core", () => {
-    const prefs = prefConfig.getInitialPrefs(config.defaultInputs, config.sessionName);
+    const prefs = prefConfig.getInitialPrefs(config.defaultInputs, config.designType);
     const request = designRequest(config, state());
     for (const [field, coreKey] of Object.entries(FIELD_KEYS)) {
       expect(prefs[field], field).toBe(FLEXURE_OPTIMIZATION_DEFAULTS[field]);
@@ -57,7 +57,7 @@ describe.each(["simply supported beam", "on cantilever"])("%s Optimization tab",
   });
 
   it("resets to the same defaults", () => {
-    expect(prefConfig.getDefaultPrefs({}, config.sessionName, {})).toMatchObject(FLEXURE_OPTIMIZATION_DEFAULTS);
+    expect(prefConfig.getDefaultPrefs({}, config.designType, {})).toMatchObject(FLEXURE_OPTIMIZATION_DEFAULTS);
   });
 
   it("sends a saved value under its core key", () => {
@@ -67,7 +67,7 @@ describe.each(["simply supported beam", "on cantilever"])("%s Optimization tab",
   });
 
   it("shows the value the dialog was last saved with", () => {
-    const prefs = prefConfig.getInitialPrefs({ ...config.defaultInputs, effective_area_parameter: "0.8" }, config.sessionName);
+    const prefs = prefConfig.getInitialPrefs({ ...config.defaultInputs, effective_area_parameter: "0.8" }, config.designType);
     expect(prefs.effective_area_parameter).toBe("0.8");
   });
 });

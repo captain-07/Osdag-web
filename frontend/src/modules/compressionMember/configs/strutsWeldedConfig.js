@@ -39,7 +39,6 @@ import { applyFieldLists } from "../../shared/utils/fieldLists";
 const firstOf = (value) => (Array.isArray(value) ? value[0] : value);
 
 export const strutsWeldedConfig = {
-  sessionName: "Struts Welded to End Gusset",
   designType: KEY_DISP_STRUT_WELDED_END_GUSSET,
   cameraKey: "CompressionMember",
   cadOptions: ["Model", "Member", "Plate"],

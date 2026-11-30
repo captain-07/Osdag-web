@@ -33,7 +33,7 @@ import { applyFieldLists } from "../utils/fieldLists";
 // identical except for ~8 values (session/designType strings, cadOptions'
 // member label, default loads, and the section-options list key).
 export function makeCoverPlateBoltedConfig({
-  sessionName,
+  defaultProjectName,
   designType,
   cadOptions,
   sectionOptionsKey,
@@ -42,7 +42,7 @@ export function makeCoverPlateBoltedConfig({
   memberMaterialField,
 }) {
   const config = {
-    sessionName,
+    defaultProjectName,
     designType,
     cameraKey: "CoverPlateBolted",
     cadOptions,
@@ -232,7 +232,7 @@ export function makeCoverPlateBoltedConfig({
 // exactly via memberMaterialField / extraSubmissionParams rather than unified,
 // since this refactor is a pure dedup, not a behavior fix.
 export function makeCoverPlateWeldedConfig({
-  sessionName,
+  defaultProjectName,
   designType,
   cadOptions,
   sectionOptionsKey,
@@ -242,7 +242,7 @@ export function makeCoverPlateWeldedConfig({
   extraSubmissionParams = {},
 }) {
   const config = {
-    sessionName,
+    defaultProjectName,
     designType,
     cameraKey: "CoverPlateWelded",
     cadOptions,

@@ -84,7 +84,7 @@ const savedPrefs = (inputs) => {
 };
 
 export const basePlateConfig = {
-  sessionName: "Base Plate",
+  defaultProjectName: "Base Plate",
   designType: KEY_DISP_BASE_PLATE,
   cameraKey: "BasePlateConnection",
   cadOptions: ["Model", "Column", "Plate", "Welds", "Bolts", "Concrete", "Grout"],

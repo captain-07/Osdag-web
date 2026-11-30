@@ -8,6 +8,32 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
+import {
+  KEY_DISP_BASE_PLATE,
+  KEY_DISP_BB_EP_SPLICE,
+  KEY_DISP_BCENDPLATE,
+  KEY_DISP_BEAMCOVERPLATE,
+  KEY_DISP_BEAMCOVERPLATEWELD,
+  KEY_DISP_BUTTJOINTBOLTED,
+  KEY_DISP_BUTTJOINTWELDED,
+  KEY_DISP_CLEATANGLE,
+  KEY_DISP_COLUMNCOVERPLATE,
+  KEY_DISP_COLUMNCOVERPLATEWELD,
+  KEY_DISP_COLUMNENDPLATE,
+  KEY_DISP_COMPRESSION_COLUMN,
+  KEY_DISP_FINPLATE,
+  KEY_DISP_FLEXURE,
+  KEY_DISP_FLEXURE2,
+  KEY_DISP_HEADERPLATE,
+  KEY_DISP_LAPJOINTBOLTED,
+  KEY_DISP_LAPJOINTWELDED,
+  KEY_DISP_PLATE_GIRDER_WELDED,
+  KEY_DISP_SEATED_ANGLE,
+  KEY_DISP_STRUT_BOLTED_END_GUSSET,
+  KEY_DISP_STRUT_WELDED_END_GUSSET,
+  KEY_DISP_TENSION_BOLTED,
+  KEY_DISP_TENSION_WELDED,
+} from "../constants/generated/coreKeys";
 import { MODULES } from "./cases";
 import { LISTS, caseState, designRequest, wire } from "./cases/shared";
 import { toDesignDictionary, getOsiSaveIdentity } from "../modules/shared/utils/osiSave";
@@ -88,10 +114,46 @@ describe("toDesignDictionary", () => {
 
 describe("getOsiSaveIdentity", () => {
   it("prefers the config's design type and names the project from the inputs", () => {
-    expect(getOsiSaveIdentity({ moduleConfig: { designType: "Fin Plate Connection", sessionName: "s" }, inputs: { module: "x", name: "My" } }))
+    expect(getOsiSaveIdentity({ moduleConfig: { designType: "Fin Plate Connection", defaultProjectName: "s" }, inputs: { module: "x", name: "My" } }))
       .toEqual({ moduleId: "Fin Plate Connection", projectName: "My" });
-    expect(getOsiSaveIdentity({ moduleConfig: { sessionName: "s" }, inputs: { module: "x" } }))
+    expect(getOsiSaveIdentity({ moduleConfig: { defaultProjectName: "s" }, inputs: { module: "x" } }))
       .toEqual({ moduleId: "x", projectName: "s" });
     expect(getOsiSaveIdentity({ moduleConfig: null, inputs: {} }).projectName).toBe("project");
+  });
+
+  it("names the project after the module id when the config has no default name", () => {
+    expect(getOsiSaveIdentity({ moduleConfig: { designType: "Fin Plate Connection" }, inputs: {} }))
+      .toEqual({ moduleId: "Fin Plate Connection", projectName: "Fin Plate Connection" });
+  });
+
+  // The default name is part of what the save sends and what the .osi file is called, so each module keeps the one it had.
+  it("keeps the default project name of each module", () => {
+    expect(Object.fromEntries(MODULES.map(({ config }) => [config.designType, getOsiSaveIdentity({ moduleConfig: config, inputs: {} }).projectName])))
+      .toEqual({
+      [KEY_DISP_FINPLATE]: "Fin Plate Connection",
+      [KEY_DISP_CLEATANGLE]: "Cleat Angle Connection",
+      [KEY_DISP_HEADERPLATE]: "Header Plate Connection",
+      [KEY_DISP_SEATED_ANGLE]: "Seated Angle Connection",
+      [KEY_DISP_BEAMCOVERPLATE]: "Beam Cover Plate Bolted Connection",
+      [KEY_DISP_COLUMNCOVERPLATE]: "Column Cover Plate Bolted Connection",
+      [KEY_DISP_BEAMCOVERPLATEWELD]: "Beam Cover Plate Welded Connection",
+      [KEY_DISP_COLUMNCOVERPLATEWELD]: "Column Cover Plate Welded Connection",
+      [KEY_DISP_BB_EP_SPLICE]: "Beam Beam End Plate Connection",
+      [KEY_DISP_BCENDPLATE]: "Beam to Column End Plate Connection",
+      [KEY_DISP_COLUMNENDPLATE]: "Column Column End Plate Connection",
+      [KEY_DISP_TENSION_BOLTED]: "Tension Member Bolted Design",
+      [KEY_DISP_TENSION_WELDED]: "Tension Member Welded Design",
+      [KEY_DISP_BASE_PLATE]: "Base Plate",
+      [KEY_DISP_LAPJOINTBOLTED]: "Lap Joint Bolted",
+      [KEY_DISP_LAPJOINTWELDED]: "Lap Joint Welded",
+      [KEY_DISP_BUTTJOINTBOLTED]: "Butt Joint Bolted",
+      [KEY_DISP_BUTTJOINTWELDED]: "Butt Joint Welded",
+      [KEY_DISP_COMPRESSION_COLUMN]: "Axially Loaded Column",
+      [KEY_DISP_STRUT_BOLTED_END_GUSSET]: "Struts Bolted to End Gusset",
+      [KEY_DISP_STRUT_WELDED_END_GUSSET]: "Struts Welded to End Gusset",
+      [KEY_DISP_FLEXURE]: "Simply Supported Beam Design",
+      [KEY_DISP_FLEXURE2]: "On Cantilever Beam Design",
+      [KEY_DISP_PLATE_GIRDER_WELDED]: "Plate Girder Design",
+      });
   });
 });

@@ -2,7 +2,12 @@
  * The values the Additional Inputs dropdowns offer, in the core's own spelling: what the dialog
  * shows is what the design request sends, and the core only knows these spellings.
  */
-import { KEY_DP_FAB_FIELD, KEY_DP_FAB_SHOP } from "../../../constants/generated/coreKeys";
+import {
+  KEY_DISP_BUTTJOINTWELDED,
+  KEY_DISP_LAPJOINTWELDED,
+  KEY_DP_FAB_FIELD,
+  KEY_DP_FAB_SHOP,
+} from "../../../constants/generated/coreKeys";
 
 /** Weld.Fab (KEY_DP_WELD_FAB_VALUES in the core): the fabrication tab of every module with a weld tab. */
 export const WELD_FAB_OPTIONS = [KEY_DP_FAB_SHOP, KEY_DP_FAB_FIELD];
@@ -22,9 +27,9 @@ export const BOLT_NON_PRE_TENSIONED = "Non pre-tensioned";
 export const BOLT_TENSION_TYPE_OPTIONS = [BOLT_PRE_TENSIONED, BOLT_NON_PRE_TENSIONED];
 
 /** The modules whose weld tab is Weld.Type, not Weld.Fab. */
-const WELD_TYPE_MODULES = ["Butt Joint Welded", "Lap Joint Welded"];
+const WELD_TYPE_MODULES = [KEY_DISP_BUTTJOINTWELDED, KEY_DISP_LAPJOINTWELDED];
 
-/** The weld options of a module's weld tab (`module` is the session name `designPrefModuleConfig` is keyed by). */
+/** The weld options of a module's weld tab (`module` is the module id `designPrefModuleConfig` is keyed by). */
 export const weldOptionsFor = (module) => (WELD_TYPE_MODULES.includes(module) ? WELD_TYPE_OPTIONS : WELD_FAB_OPTIONS);
 
 /**

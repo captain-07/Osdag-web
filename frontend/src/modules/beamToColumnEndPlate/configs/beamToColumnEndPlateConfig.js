@@ -35,7 +35,7 @@ import {
 } from "../../../constants/generated/coreKeys";
 import { applyFieldLists } from "../../shared/utils/fieldLists";
 export const beamToColumnEndPlateConfig = {
-  sessionName: "Beam to Column End Plate Connection",
+  defaultProjectName: "Beam to Column End Plate Connection",
   designType: KEY_DISP_BCENDPLATE,
   cameraKey: KEY_DISP_BCENDPLATE,
   cadOptions: ["Model", "Beam", "Column", "EndPlate"],

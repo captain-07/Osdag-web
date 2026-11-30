@@ -504,7 +504,7 @@ describe("main-form values in the stored overrides", () => {
 describe("plate girder", () => {
   const girderDock = (changes = {}) => ({ ...plateGirderConfig.defaultInputs, material: GRADE, ...changes });
   const openGirder = (inputs = girderDock()) =>
-    open({ inputs, module: plateGirderConfig.sessionName, moduleConfig: plateGirderConfig });
+    open({ inputs, module: plateGirderConfig.designType, moduleConfig: plateGirderConfig });
 
   it("shows the core's six tabs in its order, Girder Properties first", async () => {
     openGirder();

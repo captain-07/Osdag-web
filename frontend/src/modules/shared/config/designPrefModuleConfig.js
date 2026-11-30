@@ -1,14 +1,35 @@
 /**
  * Per-module config for Design Prefs (Additional Inputs) modal: tabs, initial tab, initial prefs, default prefs.
- * Keyed by module session name (e.g. "Butt Joint Bolted") or, for the shear connections, the module id.
+ * Keyed by module id (the desktop module name, `designType` of the module config). A module without an
+ * entry takes `DEFAULT_CONFIG`.
  * Tab ids: the `ALL_TABS` below. A module's tabs are shown in the order of its `tabIds`.
  */
 
 import {
   KEY_BASE_PLATE_MATERIAL,
+  KEY_DISP_BASE_PLATE,
+  KEY_DISP_BB_EP_SPLICE,
+  KEY_DISP_BCENDPLATE,
+  KEY_DISP_BEAMCOVERPLATE,
+  KEY_DISP_BEAMCOVERPLATEWELD,
+  KEY_DISP_BUTTJOINTBOLTED,
+  KEY_DISP_BUTTJOINTWELDED,
   KEY_DISP_CLEATANGLE,
+  KEY_DISP_COLUMNCOVERPLATE,
+  KEY_DISP_COLUMNCOVERPLATEWELD,
+  KEY_DISP_COLUMNENDPLATE,
+  KEY_DISP_COMPRESSION_COLUMN,
+  KEY_DISP_FLEXURE,
+  KEY_DISP_FLEXURE2,
   KEY_DISP_GIRDERSEC,
+  KEY_DISP_LAPJOINTBOLTED,
+  KEY_DISP_LAPJOINTWELDED,
+  KEY_DISP_PLATE_GIRDER_WELDED,
   KEY_DISP_SEATED_ANGLE,
+  KEY_DISP_STRUT_BOLTED_END_GUSSET,
+  KEY_DISP_STRUT_WELDED_END_GUSSET,
+  KEY_DISP_TENSION_BOLTED,
+  KEY_DISP_TENSION_WELDED,
   KEY_DP_ANCHOR_BOLT_DESIGNATION_ICF,
   KEY_DP_ANCHOR_BOLT_DESIGNATION_OCF,
   KEY_DP_ANCHOR_BOLT_FRICTION,
@@ -124,7 +145,7 @@ const strutOptimizationPrefs = (inputs) => {
  * tabs show them read only (PlateGirderPrefTabs.jsx), so they have one source.
  */
 const DESIGN_PREF_CONFIG = {
-  "Plate Girder Design": {
+  [KEY_DISP_PLATE_GIRDER_WELDED]: {
     tabIds: [14, 12, 15, 16, 13, 17],
     initialTabIndex: 14,
     getInitialPrefs: (inputs) => ({
@@ -142,7 +163,7 @@ const DESIGN_PREF_CONFIG = {
       ...PLATE_GIRDER_OPTIMISATION_DEFAULTS,
     }),
   },
-  "Butt Joint Bolted": {
+  [KEY_DISP_BUTTJOINTBOLTED]: {
     tabIds: [6, 11],
     initialTabIndex: 6,
     getInitialPrefs: (inputs) => ({
@@ -155,7 +176,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Lap Joint Bolted": {
+  [KEY_DISP_LAPJOINTBOLTED]: {
     tabIds: [6, 11],
     initialTabIndex: 6,
     getInitialPrefs: (inputs) => ({
@@ -167,7 +188,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Butt Joint Welded": {
+  [KEY_DISP_BUTTJOINTWELDED]: {
     tabIds: [10, 11],
     initialTabIndex: 10,
     getInitialPrefs: (inputs) => ({
@@ -179,7 +200,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Lap Joint Welded": {
+  [KEY_DISP_LAPJOINTWELDED]: {
     tabIds: [10, 11],
     initialTabIndex: 10,
     getInitialPrefs: (inputs) => ({
@@ -190,7 +211,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Column Cover Plate Bolted Connection": {
+  [KEY_DISP_COLUMNCOVERPLATE]: {
     tabIds: [0, 3, 6, 11, 13],
     initialTabIndex: 0,
     getInitialPrefs: (inputs) => ({
@@ -207,7 +228,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Beam Cover Plate Bolted Connection": {
+  [KEY_DISP_BEAMCOVERPLATE]: {
     tabIds: [1, 3, 6, 11, 13],
     initialTabIndex: 1,
     getInitialPrefs: (inputs) => ({
@@ -223,7 +244,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Column Cover Plate Welded Connection": {
+  [KEY_DISP_COLUMNCOVERPLATEWELD]: {
     tabIds: [0, 3, 10, 11, 13],
     initialTabIndex: 0,
     getInitialPrefs: (inputs) => ({
@@ -237,7 +258,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Beam Cover Plate Welded Connection": {
+  [KEY_DISP_BEAMCOVERPLATEWELD]: {
     tabIds: [1, 3, 10, 11, 13],
     initialTabIndex: 1,
     getInitialPrefs: (inputs) => ({
@@ -250,7 +271,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Column Column End Plate Connection": {
+  [KEY_DISP_COLUMNENDPLATE]: {
     tabIds: [0, 3, 6, 10, 11, 13],
     initialTabIndex: 0,
     getInitialPrefs: (inputs) => ({
@@ -268,7 +289,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Beam Beam End Plate Connection": {
+  [KEY_DISP_BB_EP_SPLICE]: {
     tabIds: [1, 3, 6, 10, 11, 13],
     initialTabIndex: 1,
     getInitialPrefs: (inputs) => ({
@@ -286,7 +307,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Beam to Column End Plate Connection": {
+  [KEY_DISP_BCENDPLATE]: {
     tabIds: [0, 1, 3, 6, 10, 11, 13],
     initialTabIndex: 0,
     getInitialPrefs: (inputs) => ({
@@ -305,7 +326,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Base Plate": {
+  [KEY_DISP_BASE_PLATE]: {
     tabIds: [0, 7, 8, 9, 10, 11, 13],
     initialTabIndex: 0,
     getInitialPrefs: (inputs) => ({
@@ -364,7 +385,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Tension Member Bolted Design":{
+  [KEY_DISP_TENSION_BOLTED]: {
     tabIds: [2, 18, 3, 6, 11, 13],
     initialTabIndex: 2,
     getInitialPrefs: (inputs) => ({
@@ -380,7 +401,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Tension Member Welded Design":{
+  [KEY_DISP_TENSION_WELDED]: {
     tabIds: [2, 18, 3, 10, 13],
     initialTabIndex: 2,
     getInitialPrefs: (inputs) => ({
@@ -392,7 +413,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Axially Loaded Column": {
+  [KEY_DISP_COMPRESSION_COLUMN]: {
     tabIds: [0, 12, 13],
     initialTabIndex: 0,
     getInitialPrefs: (inputs) => ({
@@ -410,7 +431,7 @@ const DESIGN_PREF_CONFIG = {
       ...COLUMN_OPTIMIZATION_DEFAULTS,
     }),
   },
-  "Struts Bolted to End Gusset":{
+  [KEY_DISP_STRUT_BOLTED_END_GUSSET]: {
     tabIds: [2, 18, 3, 6, 11, 13],
     initialTabIndex: 2,
     getInitialPrefs: (inputs) => ({
@@ -426,7 +447,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (_inputs, _module, contextDefaults) => contextDefaults || {},
   },
-  "Struts Welded to End Gusset":{
+  [KEY_DISP_STRUT_WELDED_END_GUSSET]: {
     // The core's welded strut has the Angle Section, Optimization, Weld and Design tabs, in this order.
     tabIds: [2, 12, 10, 13],
     initialTabIndex: 2,
@@ -439,7 +460,7 @@ const DESIGN_PREF_CONFIG = {
     }),
     getDefaultPrefs: (inputs) => strutOptimizationDefaults(inputs.section_profile),
   },
-  "Simply Supported Beam Design":{
+  [KEY_DISP_FLEXURE]: {
     tabIds: [0, 12, 13],
     initialTabIndex: 0,
     getInitialPrefs: (inputs) => ({
@@ -457,7 +478,7 @@ const DESIGN_PREF_CONFIG = {
       ...FLEXURE_OPTIMIZATION_DEFAULTS,
     }),
   },
-  "On Cantilever Beam Design":{
+  [KEY_DISP_FLEXURE2]: {
     tabIds: [0, 12, 13],
     initialTabIndex: 0,
     getInitialPrefs: (inputs) => ({
@@ -535,7 +556,7 @@ const DEFAULT_CONFIG = {
 };
 
 /**
- * @param {string} module - Module session name (e.g. "Butt Joint Bolted", "Fin Plate Connection")
+ * @param {string} module - Module id (e.g. KEY_DISP_BUTTJOINTBOLTED, "Fin Plate Connection")
  * @returns Config with tabIds, initialTabIndex, getInitialPrefs, getDefaultPrefs
  */
 export function getDesignPrefConfig(module) {

@@ -24,19 +24,19 @@ const OPTIMIZATION_TAB = 12;
 describe("axially loaded column Optimization tab", () => {
   const module = MODULES.find((m) => m.name === "axially loaded column");
   const { config } = module;
-  const prefConfig = getDesignPrefConfig(config.sessionName);
+  const prefConfig = getDesignPrefConfig(config.designType);
   const tables = DESIGN_PREF_TABLES[config.designType];
   const CORE_PREF_KEYS = new Set([...tables.prefTabs.flatMap(([, , keys]) => keys), ...tables.computed]);
   const state = () => ({ ...caseState(module, "all"), designPrefOverrides: {} });
 
   it("is offered, and the dock no longer repeats its fields", () => {
-    expect(getDesignPrefTabs(config.sessionName).map((tab) => tab.id)).toContain(OPTIMIZATION_TAB);
+    expect(getDesignPrefTabs(config.designType).map((tab) => tab.id)).toContain(OPTIMIZATION_TAB);
     const dockFields = config.inputSections.flatMap((section) => section.fields.map((f) => f.key));
     for (const field of Object.keys(FIELD_KEYS)) expect(dockFields).not.toContain(field);
   });
 
   it("starts with the core's defaults, and the request leaves unsaved values to the core", () => {
-    const prefs = prefConfig.getInitialPrefs(config.defaultInputs, config.sessionName);
+    const prefs = prefConfig.getInitialPrefs(config.defaultInputs, config.designType);
     const request = designRequest(config, state());
     for (const [field, coreKey] of Object.entries(FIELD_KEYS)) {
       expect(prefs[field], field).toBe(COLUMN_OPTIMIZATION_DEFAULTS[field]);
@@ -49,7 +49,7 @@ describe("axially loaded column Optimization tab", () => {
   });
 
   it("resets to the same defaults", () => {
-    expect(prefConfig.getDefaultPrefs({}, config.sessionName, {})).toMatchObject(COLUMN_OPTIMIZATION_DEFAULTS);
+    expect(prefConfig.getDefaultPrefs({}, config.designType, {})).toMatchObject(COLUMN_OPTIMIZATION_DEFAULTS);
   });
 
   it("sends a saved value under its core key", () => {
@@ -59,7 +59,7 @@ describe("axially loaded column Optimization tab", () => {
   });
 
   it("shows the value the dialog was last saved with", () => {
-    const prefs = prefConfig.getInitialPrefs({ ...config.defaultInputs, allow_ur: "0.8", effective_area_parameter: "0.9" }, config.sessionName);
+    const prefs = prefConfig.getInitialPrefs({ ...config.defaultInputs, allow_ur: "0.8", effective_area_parameter: "0.9" }, config.designType);
     expect(prefs.allow_ur).toBe("0.8");
     expect(prefs.effective_area_parameter).toBe("0.9");
   });

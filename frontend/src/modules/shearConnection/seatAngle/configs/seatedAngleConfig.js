@@ -34,7 +34,6 @@ import {
 } from "../../../../constants/generated/coreKeys";
 import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const seatedAngleConfig = {
-  sessionName: KEY_DISP_SEATED_ANGLE,
   designType: KEY_DISP_SEATED_ANGLE,
   cameraKey: "SeatedAngle",
   cadOptions: ["Model", "Beam", "Column", "SeatedAngle"],

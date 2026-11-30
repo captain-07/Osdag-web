@@ -32,7 +32,6 @@ import {
 } from "../../../../constants/generated/coreKeys";
 import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const cleatAngleConfig = {
-  sessionName: KEY_DISP_CLEATANGLE,
   designType: KEY_DISP_CLEATANGLE,
   cameraKey: "CleatAngle",
   cadOptions: ["Model", "Beam", "Column", "CleatAngle"],

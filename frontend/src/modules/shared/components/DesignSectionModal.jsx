@@ -1,18 +1,23 @@
 import { Select } from "antd";
-import { KEY_DISP_DP_DESIGN_BASE_PLATE, KEY_DP_DESIGN_BASE_PLATE } from "../../../constants/generated/coreKeys";
+import {
+  KEY_DISP_BASE_PLATE,
+  KEY_DISP_BUTTJOINTBOLTED,
+  KEY_DISP_BUTTJOINTWELDED,
+  KEY_DISP_DP_DESIGN_BASE_PLATE,
+  KEY_DISP_LAPJOINTBOLTED,
+  KEY_DISP_LAPJOINTWELDED,
+  KEY_DP_DESIGN_BASE_PLATE,
+} from "../../../constants/generated/coreKeys";
 import { BASE_PLATE_ANALYSIS_OPTIONS, DESIGN_METHOD_OPTIONS } from "../config/prefOptions";
 
 const { Option } = Select;
 
 const SIMPLE_CONNECTION_MODULES = [
-  "Butt Joint Bolted",
-  "Butt Joint Welded",
-  "Lap Joint Bolted",
-  "Lap Joint Welded",
+  KEY_DISP_BUTTJOINTBOLTED,
+  KEY_DISP_BUTTJOINTWELDED,
+  KEY_DISP_LAPJOINTBOLTED,
+  KEY_DISP_LAPJOINTWELDED,
 ];
-
-// The session name the Additional Inputs dialog is keyed by (basePlateConfig.sessionName).
-const BASE_PLATE_MODULE = "Base Plate";
 
 const DesignSectionModal = ({
   module,
@@ -23,7 +28,7 @@ const DesignSectionModal = ({
   const isSimpleConnection =
     module && SIMPLE_CONNECTION_MODULES.includes(module);
   // The base plate's Design tab has a second box, Base Plate Analysis (the desktop's design_values).
-  const isBasePlate = module === BASE_PLATE_MODULE;
+  const isBasePlate = module === KEY_DISP_BASE_PLATE;
 
   return (
     <>

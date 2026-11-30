@@ -22,7 +22,7 @@ import { validateRequiredFields } from '../../../shared/utils/validation';
 import { makePayloadBuilder } from "../../../shared/utils/buildPayload";
 import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const weldedToEndConfig = {
-    sessionName: "Tension Member Welded Design",
+    defaultProjectName: "Tension Member Welded Design",
     designType: KEY_DISP_TENSION_WELDED,
     cameraKey: "TensionMember",
     cadOptions: ["Model", "Member", "Plate"],
