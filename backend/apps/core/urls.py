@@ -5,12 +5,11 @@ Extracted from osdag/urls.py
 from django.urls import path
 # Import from new api structure (using re-exports from __init__.py)
 from apps.core.api import (
-    SaveInputFileView,
     DeleteAccountAPIView,
     ExportUserDataAPIView,
     MyDataAPIView,
     ProjectAPI, ProjectDetailAPI, ProjectByNameAPI,
-    SaveOsiFromInputs, OpenOsiUpload, OpenOsiById, ProjectOsiDownload,
+    SaveOsiFromInputs, OpenOsiUpload, ProjectOsiDownload,
     ParseReportSections, CustomizeReport,
     DesignPreference, DesignPreferenceSync, DesignPreferenceDefaults, MaterialDetails, CompanyLogoView,
     CADDownload, CADExport,
@@ -41,13 +40,6 @@ urlpatterns = [
     path('api/auth/my-data/', MyDataAPIView.as_view(), name="my_data"),
     path('api/dashboard/', views.dashboard_view, name='dashboard'),
     
-    # User URLs
-    path('api/user/saveinput/', SaveInputFileView.as_view()),
-
-    
-    # OSI upload via DRF (multipart form-data)
-    path('api/save-osi/', SaveInputFileView.as_view()),
-    
     # Project management URLs
     path('api/projects/', ProjectAPI.as_view(), name='projects'),
     path('api/projects/<int:project_id>/', ProjectDetailAPI.as_view(), name='project-detail'),
@@ -56,7 +48,6 @@ urlpatterns = [
     # OSI endpoints
     path('api/save-osi-from-inputs/', SaveOsiFromInputs.as_view()),
     path('api/open-osi/', OpenOsiUpload.as_view()),
-    path('api/open-osi/<int:osifile_id>/', OpenOsiById.as_view()),
     path('api/projects/<int:project_id>/osi', ProjectOsiDownload.as_view()),
     
     # Report customization API endpoints

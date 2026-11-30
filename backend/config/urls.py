@@ -18,6 +18,3 @@ urlpatterns = [
 if getattr(settings, 'ENABLE_SILK', False):
     urlpatterns.append(path('silk/', include('silk.urls', namespace='silk')))
 
-if settings.DEBUG:
-    urlpatterns += static(settings.OSIFILES_URL, document_root=settings.OSIFILES_ROOT)
-

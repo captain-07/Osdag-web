@@ -398,24 +398,6 @@ export const useDesignSubmission = (service, moduleConfig) => {
     });
   };
 
-  const loadSavedOutputs = (outputsData) => {
-    if (!outputsData || Object.keys(outputsData).length === 0) return;
-
-    const formattedOutput = {};
-    for (const [key, value] of Object.entries(outputsData)) {
-      const label = value?.label ?? key;
-      const val = value?.val ?? value?.value ?? value;
-      formattedOutput[key] = { label, val: val !== undefined && val !== null ? val : "" };
-    }
-
-    // A saved project keeps only the flat outputs, not the dock layout, so the dock
-    // shows the module's empty layout with its buttons disabled.
-    setOutput(formattedOutput);
-    setOutputLayout(null);
-    setDesignSafe(null);
-    setDisplayOutput(true);
-  };
-
   // Outputs from a finished design that did not come through submitDesign (the plate girder
   // optimisation). `layout` is the engine's output list for it.
   const loadOutputs = (outputsData, layout = null) => {
@@ -494,7 +476,6 @@ export const useDesignSubmission = (service, moduleConfig) => {
     // helpers
     resetDesignState,
     clearDesignResults,
-    loadSavedOutputs,
     loadOutputs,
     loadCadModel,
     // per-field errors

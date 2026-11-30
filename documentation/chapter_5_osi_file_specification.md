@@ -53,11 +53,8 @@ Since guest users have no cloud database storage permissions:
 3. It returns the Base64 data inline inside the HTTP response.
 4. The React frontend receives the string, decodes it into a blob, and triggers an in-browser local file download.
 
-### Authenticated Users (Database Storage)
-For verified authenticated users:
-1. The backend writes the payload into an `.osi` text file.
-2. It instantiates a database record in the `OsiFile` model.
-3. It saves the physical file to disk storage (`/osifiles/`) and returns the file's static URL path to the frontend.
+### Authenticated Users
+For verified authenticated users, module exports use the same in-memory Base64 download as guest exports. A saved project can also be exported from its stored `inputs_json` through `ProjectOsiDownload`; neither path stores an `.osi` file.
 
 ---
 

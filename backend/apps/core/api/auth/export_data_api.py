@@ -31,7 +31,7 @@ class ExportUserDataAPIView(APIView):
         try:
             # 1. Fetch user projects efficiently (skipping heavy model instantiations)
             projects = list(Project.objects.filter(user_email=user_email).values(
-                'id', 'name', 'module', 'submodule', 'inputs_json', 'outputs_json', 'created_at', 'updated_at'
+                'id', 'name', 'module', 'submodule', 'inputs_json', 'created_at', 'updated_at'
             ))
 
             # 2. Fetch custom materials

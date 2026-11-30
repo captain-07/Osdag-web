@@ -31,8 +31,16 @@ class GDPRComplianceTests(TestCase):
             module="Shear Connection",
             submodule="Fin Plate Connection",
             inputs_json={"material": "Fe 410"},
-            outputs_json={"status": "pass"},
             user_email="test@example.com"
+        )
+        CustomMaterials.objects.create(
+            user=self.user,
+            Grade="Grade E250",
+            Yield_Stress_less_than_20=250,
+            Yield_Stress_between_20_and_neg40=240,
+            Yield_Stress_greater_than_40=230,
+            Ultimate_Tensile_Stress=410,
+            Elongation=23
         )
         
         # Setup authentication
@@ -53,6 +61,7 @@ class GDPRComplianceTests(TestCase):
         self.assertFalse(User.objects.filter(username="test_uid_123").exists())
         self.assertFalse(UserAccount.objects.filter(username="test_uid_123").exists())
         self.assertFalse(Project.objects.filter(user_email="test@example.com").exists())
+        self.assertFalse(CustomMaterials.objects.filter(user=self.user).exists())
         
         # Verify Firebase deletion call
         mock_delete_user.assert_called_once_with("test_uid_123")
@@ -65,7 +74,6 @@ class GDPRComplianceTests(TestCase):
             module="Shear Connection",
             submodule="Fin Plate Connection",
             inputs_json={"material": "Fe 410"},
-            outputs_json={"status": "pass"},
             user_email="test@example.com"
         )
         Project.objects.create(
@@ -73,7 +81,6 @@ class GDPRComplianceTests(TestCase):
             module="Tension Member",
             submodule="LugAngle",
             inputs_json={"material": "Fe 410"},
-            outputs_json={"status": "fail"},
             user_email="test@example.com"
         )
 
@@ -109,6 +116,7 @@ class GDPRComplianceTests(TestCase):
         
         projects = data.get("projects", [])
         self.assertEqual(len(projects), 2)
+        self.assertTrue(all("outputs_json" not in project for project in projects))
         project_names = [p["name"] for p in projects]
         self.assertIn("Project Alpha", project_names)
         self.assertIn("Project Beta", project_names)

@@ -29,7 +29,7 @@ An `.osi` (Osdag Input) file is the native file storage format of the Osdag suit
 ### The Exchange Mechanism
 Osdag-Web maintains strict cross-compatibility with the Osdag desktop application through this format:
 1. **Desktop-to-Web Import:** Users can upload a `.osi` file generated on the desktop application into Osdag-Web. The system parses the text file and populates the web-based input form docks instantly.
-2. **Web-to-Desktop Export:** Authenticated users can save their project designs directly to the cloud database (which stores the inputs as an `OsiFile` model on the disk storage) or download the current inputs locally as a `.osi` file to open and review inside the Osdag desktop software.
+2. **Web-to-Desktop Export:** Projects store their design inputs in the database; users can download current or saved project inputs locally as a `.osi` file to open in the Osdag desktop software.
 
 ---
 
@@ -77,7 +77,7 @@ graph TD
 
 ### 5. PostgreSQL Relational Database
 * Serves as the persistent source-of-truth for registered users and project histories.
-* Stores project configurations, saved inputs (`inputs_json`), and previous calculation results (`outputs_json`).
+* Stores project configurations and core-keyed design inputs (`inputs_json`). Outputs and CAD artifacts are produced by design execution, not restored from project storage.
 
 ---
 

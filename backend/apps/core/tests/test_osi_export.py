@@ -13,6 +13,9 @@ import pytest
 import yaml
 from django.apps import apps as django_apps
 from django.contrib.auth.models import User
+from django.core.exceptions import FieldDoesNotExist
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import Client
 
 from osdag_core import Common
@@ -97,6 +100,39 @@ def test_every_desktop_example_exports_and_parses_to_the_same_dictionary(path):
 
 @pytest.mark.django_db
 class TestProjectDownload:
+    def test_legacy_osi_table_and_saved_output_field_are_absent(self):
+        assert "OsiFile" not in connection.introspection.table_names()
+        with pytest.raises(FieldDoesNotExist, match="outputs_json"):
+            Project._meta.get_field("outputs_json")
+
+    def test_upload_import_is_stateless_and_returns_project_inputs(self):
+        contents = (
+            f"Module: {Common.KEY_DISP_FINPLATE}\n"
+            f"{Common.KEY_D}: ['16']\n"
+        )
+        upload_contents = contents.encode("utf-8")
+        response = Client().post(
+            "/api/open-osi/",
+            data={"file": SimpleUploadedFile("design.osi", upload_contents)},
+        )
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["module_id"] == Common.KEY_DISP_FINPLATE
+        assert body["inputs"] == {
+            Common.KEY_MODULE: Common.KEY_DISP_FINPLATE,
+            Common.KEY_D: ["16"],
+        }
+
+        user = User.objects.create_user(username="u2", email="u2@example.com", password="x")
+        with authenticated_as(user):
+            authenticated_response = Client().post(
+                "/api/open-osi/",
+                data={"file": SimpleUploadedFile("design.osi", upload_contents)},
+            )
+        assert authenticated_response.status_code == 200
+        assert Project.objects.count() == 0
+
     def test_the_stored_dictionary_is_the_file(self):
         user = User.objects.create_user(username="u1", email="u1@example.com", password="x")
         dictionary = {

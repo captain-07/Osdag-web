@@ -1,6 +1,6 @@
 # Chapter 4: Project Lifecycle & CRUD Operations
 
-Osdag-Web maintains relational project history for authenticated users. The database stores design parameters, calculations logs, and outputs to support project reloading, searching, and sharing.
+Osdag-Web maintains relational project history for authenticated users. Projects store design inputs and metadata; reopening a project reruns design from its inputs to produce current results.
 
 ---
 
@@ -12,9 +12,6 @@ The relational state of a user project is managed in the `Project` model in [mod
 `inputs_json` holds the **design dictionary**: one flat `{ core key: value }` object, the same content as the module's desktop `.osi` file (chapter 5) and the same keys the design request carries (`Bolt.Diameter`, `Material`, `Detailing.Gap`, `Module`, ...). It has no `{dock, pref}` split, no `Pref.` prefix and no web field names. It holds the module's inputs (with "All" lists written out in full) and the Additional Inputs the user set. The frontend builds it with `toDesignDictionary` ([osiSave.js](../frontend/src/modules/shared/utils/osiSave.js)) on project creation and on every design run, and reads it back with `fromDesignDictionary` through `loadStateFromOsi`. The `module` and `submodule` columns hold the parent module and the module id; the dictionary also carries the module name under `Module`.
 
 Projects saved before this shape (form state keyed by web field names) are cleared by migration `0018_clear_field_state_project_inputs`: their `inputs_json` becomes null. The GDPR export (`export_data_api.py`) writes `inputs_json` as stored and does not depend on its shape.
-
-### The `outputs_json` Schema
-Stores the raw calculated outputs returned by the Celery calculation solver. This JSON payload is loaded back as the project's outputs upon opening a saved project, avoiding the need to re-run calculations. It is the flat `data` dict only: it does not hold the dock layout (`output_layout`, see chapter 6, section 6.5.2), so an opened project shows the module's empty output dock (fetched from `/api/modules/<module>/output-layout/`, section 6.5.2) with its popup buttons disabled until the design is run again.
 
 ---
 
@@ -36,8 +33,6 @@ Project management endpoints are implemented in [project_api.py](../backend/apps
         "name": "Warehouse Column Joint",
         "module": "shear_connection",
         "submodule": "fin_plate",
-        "module_id": "fin_plate",
-        "osi_file_path": "file_storage/osi/project_12.osi",
         "created_at": "2026-06-13T10:33:00Z",
         "updated_at": "2026-06-13T10:34:15Z"
       }
@@ -48,18 +43,18 @@ Project management endpoints are implemented in [project_api.py](../backend/apps
 ### 2. Create Project (`POST /api/projects/`)
 * **Endpoint:** `POST /api/projects/`
 * **Permissions:** Authenticated & Email-Verified users only.
-* **Payload:** Contains `name`, `module`, `submodule`, `inputs_json` (optional), and `outputs_json` (optional).
+* **Payload:** Contains `name`, `module`, `submodule`, and `inputs_json` (optional).
 * **Behavior:** Verifies verification status, maps request user email to `user_email`, creates the database row, and returns the new `project_id`.
 
 ### 3. Retrieve Project Details (`GET /api/projects/<id>/`)
 * **Endpoint:** `GET /api/projects/<id>/`
 * **Permissions:** Authenticated Owner only.
-* **Behavior:** Validates that the requesting user's email matches the project's `user_email`. Returns full details including `inputs_json` and `outputs_json`. The frontend applies `inputs_json`, then immediately submits the unified design once; the fresh result supplies outputs, logs, status, CAD files and hover text. Stale `outputs_json` is not displayed.
+* **Behavior:** Validates that the requesting user's email matches the project's `user_email`. Returns project metadata and `inputs_json`. The frontend applies the inputs, then immediately submits the unified design once; the fresh result supplies outputs, logs, status, CAD files and hover text.
 
 ### 4. Update / Save Project (`PUT /api/projects/<id>/`)
 * **Endpoint:** `PUT /api/projects/<id>/`
 * **Permissions:** Authenticated Owner & Email-Verified.
-* **Behavior:** Updates specific project values on disk (name, inputs, outputs, file paths).
+* **Behavior:** Updates project metadata and inputs.
 
 ### 5. Delete Project (`DELETE /api/projects/<id>/`)
 * **Endpoint:** `DELETE /api/projects/<id>/`
@@ -75,7 +70,7 @@ The design request itself persists the project inputs; the browser no longer wai
 1. **Input Submission:** `useDesignSubmission` reads the active project's id from the route and passes it as `project_id` on the design request, alongside the core-keyed `inputs` built by `buildSubmissionParams`.
 2. **Backend Save:** `trigger_async_design` checks the id, then [module_helpers.py](../backend/apps/core/utils/module_helpers.py) calls `save_to_project(project_id, user_email, inputs)` **before** queueing the Celery task. The save writes only `inputs_json` and verifies ownership with `Project.objects.get(id=..., user_email=...)`.
 3. **Failure Handling:** A malformed id is a 400, an unknown project or one owned by another user is a 404, and a signed-in user with no email is a 403 — none of these enqueue a design. Guests never save; their design requests simply omit `project_id`.
-4. **No Client Timer:** There is no delayed `updateProject` PUT and no unmount flush. Browser navigation cannot lose inputs because the save happened when the design was submitted. `outputs_json` is no longer written by the design flow.
+4. **No Client Timer:** There is no delayed `updateProject` PUT and no unmount flush. Browser navigation cannot lose inputs because the save happened when the design was submitted. Results are returned by design execution and are not written to the project.
 
 ---
 

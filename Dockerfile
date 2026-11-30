@@ -26,7 +26,7 @@ RUN /opt/conda/envs/osdag_env/bin/pip install --no-cache-dir -r requirements.txt
 
 COPY . /app
 
-RUN mkdir -p /app/staticfiles /app/media /app/osifiles /app/logs && \
+RUN mkdir -p /app/staticfiles /app/media /app/logs && \
     useradd -u 8888 deployuser && \
     chown -R deployuser:deployuser /app
 

@@ -3,8 +3,8 @@
  * `useProjectLoader` with `formLoadAction`: what a module page does with its form once the auth state and
  * the option lists are known.
  *
- * A URL that names a project loads its saved inputs through the shared loader (`loadStateFromOsi`) and its
- * saved outputs; a page without a project keeps the form it already holds (it holds the defaults, and
+ * A URL that names a project loads its saved inputs through the shared loader (`loadStateFromOsi`) and
+ * hands them to auto design; a page without a project keeps the form it already holds (it holds the defaults, and
  * what the page filled in since, see issue 240); a file the page was opened with is kept; and only a
  * form that came from a project is set back to the defaults when the user leaves the project.
  */
@@ -39,9 +39,7 @@ const SAVED = {
   "Load.Shear": "222",
   "Bolt.Diameter": ["12", "16"],
 };
-const OUTPUTS = { "Bolt.Diameter": { label: "Diameter", val: "16" } };
-
-const project = (inputs = SAVED, outputs = OUTPUTS) => ({ success: true, project: { inputs_json: inputs, outputs_json: outputs } });
+const project = (inputs = SAVED) => ({ success: true, project: { inputs_json: inputs } });
 
 /** The page's form with the loader on it, and spies for everything the loader calls. */
 function mount({ projectId, moduleData = LOADED_LISTS, service, location, user = { id: 1 }, loading = false } = {}) {
@@ -194,8 +192,8 @@ describe("useProjectLoader opening a project", () => {
     expect(view.result.current.selectedItems.bolt_diameter).toEqual(["12", "16"]);
   });
 
-  it("still auto-designs a project whose saved outputs are empty", async () => {
-    const view = mount({ projectId: "5", service: { getProject: vi.fn(async () => project(SAVED, null)) } });
+  it("auto-designs an input-only project without saved outputs", async () => {
+    const view = mount({ projectId: "5", service: { getProject: vi.fn(async () => project(SAVED)) } });
     await waitFor(() => expect(view.result.current.inputs.material).toBe("E 300 (Fe 440)"));
     expect(view.spies.onLoaded).toHaveBeenCalledTimes(1);
   });
@@ -333,7 +331,7 @@ describe("useProjectLoader opening a project", () => {
 
   it("still auto-designs a project whose inputs hold only the module", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const bad = { success: true, project: { inputs_json: { Module: finPlate.designType }, outputs_json: OUTPUTS } };
+    const bad = { success: true, project: { inputs_json: { Module: finPlate.designType } } };
     const view = mount({ projectId: "5", service: { getProject: vi.fn(async () => bad) } });
     await waitFor(() => expect(view.spies.onLoaded).toHaveBeenCalledTimes(1));
     expect(messages.error).not.toHaveBeenCalled();

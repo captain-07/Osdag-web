@@ -120,7 +120,6 @@ class ProjectAPI(APIView):
                 module=data.get('module'),
                 submodule=data.get('submodule') or data.get('module_id'),
                 inputs_json=data.get('inputs_json'),
-                outputs_json=data.get('outputs_json'),
                 user_email=user_email
             )
             
@@ -160,7 +159,6 @@ class ProjectDetailAPI(APIView):
                     'module': getattr(project, 'module', None),
                     'submodule': getattr(project, 'submodule', None),
                     'inputs_json': getattr(project, 'inputs_json', None),
-                    'outputs_json': getattr(project, 'outputs_json', None),
                     'created_at': project.created_at.isoformat(),
                     'updated_at': project.updated_at.isoformat()
                 }
@@ -204,8 +202,6 @@ class ProjectDetailAPI(APIView):
                 project.submodule = data.get('submodule') or data.get('module_id')
             if 'inputs_json' in data:
                 project.inputs_json = data['inputs_json']
-            if 'outputs_json' in data:
-                project.outputs_json = data['outputs_json']
             
             project.save()
             print(f"Project {project_id} updated successfully")

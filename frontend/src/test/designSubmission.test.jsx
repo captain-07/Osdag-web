@@ -357,24 +357,6 @@ describe("results that do not come from a design", () => {
     expect(view.result.current.cadData).toEqual({ paths: {}, hover: {}, render: false, requestId: null });
   });
 
-  it("loadSavedOutputs shows a saved project's flat outputs with no dock layout, so its buttons stay off", () => {
-    const view = setup({ createDesign: vi.fn() });
-    act(() => view.result.current.loadSavedOutputs({ "Bolt.Diameter": { label: "Diameter (mm)", val: 16 }, B: 3 }));
-    expect(view.result.current.output).toEqual({ "Bolt.Diameter": { label: "Diameter (mm)", val: 16 }, B: { label: "B", val: 3 } });
-    expect(view.result.current.outputLayout).toBeNull();
-    expect(view.result.current.designSafe).toBeNull();
-    expect(view.result.current.displayOutput).toBe(true);
-    const { outputLayout, designSafe } = view.result.current;
-    expect(!!outputLayout && designSafe === true).toBe(false);
-  });
-
-  it("loadSavedOutputs does nothing for no outputs", () => {
-    const view = setup({ createDesign: vi.fn() });
-    act(() => view.result.current.loadSavedOutputs({}));
-    act(() => view.result.current.loadSavedOutputs(null));
-    expect(view.result.current.output).toBeNull();
-  });
-
   it("loadOutputs shows a finished design with the engine's layout as safe", () => {
     const view = setup({ createDesign: vi.fn() });
     act(() => view.result.current.loadOutputs(DATA, safeLayout()));
