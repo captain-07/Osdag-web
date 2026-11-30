@@ -123,7 +123,7 @@ const mergeLocalCustomSections = (data, localCustomSections) => {
 };
 ```
 
-The `mergedOptions` value is what `useModuleData` returns to the component. The select menus (`columnList`, `beamList`, etc.) are populated from this merged object, so custom sections appear in real time without any page refresh or API call.
+The `mergedOptions` value is what `useModuleData` returns to the component. The hook takes the module config, not a list of names: before the options arrive (and for a list the options endpoint leaves out) it holds an empty list for each module data list the config's input fields read, found by `deriveListKeys` in [fieldLists.js](../frontend/src/modules/shared/utils/fieldLists.js) from each field's `dataSource`, its `options` when that names a list, and the fallback list of its type (`connectivityList` for a connectivity field). Everything the endpoint sends is kept as it is. There is no global list of list names to keep in step with the fields. The select menus (`columnList`, `beamList`, etc.) are populated from this merged object, so custom sections appear in real time without any page refresh or API call.
 
 ---
 

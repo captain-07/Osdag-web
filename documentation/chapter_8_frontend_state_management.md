@@ -106,7 +106,7 @@ Osdag-Web encapsulates business logic in custom React hooks to isolate DOM rende
 
 ### 1. `useEngineeringModule.js`
 The main orchestrator. It imports context APIs and initiates local state coordinators:
-* Loads data via `useModuleData`.
+* Loads data via `useModuleData`, which takes the module config and starts the lists its input fields read empty (chapter 6).
 * Coordinates forms and preferences overrides via `useModuleForm`.
 * Executes submissions and monitors progress via `useDesignSubmission`.
 * Integrates `useDependentData` and `useDesignPrefSync` hooks to track input changes.
@@ -145,6 +145,20 @@ Listens for changes to structural section profiles and designations. When values
 
 ### 5. `useDesignPrefSync.js`
 Acts as a passive material parity synchronizer. It listens to dock drivers (e.g., `connector_material`) and sends sync calls to the backend. It merges returned values back into input fields via `mergeLinkedParityKeysIntoInputs`.
+
+### The datasource layer
+
+Every backend call goes through the one `apiClient` (`utils/apiClient.js`), made from a file in `frontend/src/datasources/`. The paths are spelled out only in `endpoints.js`; a test (`datasources.test.js`) fails on a path typed anywhere else, and pins each path.
+
+| File | What it calls |
+| :--- | :--- |
+| `endpoints.js` | The path of every route: projects, `.osi` files, modules, CAD, materials, Additional Inputs, custom sections, account, company logo, task status, and the public catalog. |
+| `modulesDataSource.js` | A module's options, output layout, design, CAD download and export, custom materials, Additional Inputs sync and defaults, and the design report (generate the initial report, customize it). |
+| `userDataSource.js` | What the signed-in user keeps: the Firebase sync, projects (list, search, create, read, delete), and saving and opening `.osi` files. |
+| `sectionsDataSource.js` | Custom sections: the template and catalog downloads, import, add and delete all. |
+| `catalogDataSource.js` | The public catalog tree of the module menus. |
+
+The helper that saves a response as a file (`triggerBrowserDownload`) is in `utils/download.js`, since the CSV and CAD exports use it too.
 
 ---
 

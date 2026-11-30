@@ -190,7 +190,7 @@ When a user clicks the **Defaults** button, Osdag-Web executes a two-phase reset
 
 ## 7.6 Global Preferences Schema Mapping
 
-The tabs displayed inside the Additional Inputs panel are mapped dynamically based on the active module name. This is driven by [designPrefModuleConfig.js](../frontend/src/modules/shared/config/designPrefModuleConfig.js):
+The tabs displayed inside the Additional Inputs panel are mapped dynamically based on the active module's id (the desktop module name, `designType` of its config: the same string the registry, the backend and the saved files use). The dialog receives it as its `module` prop, and the module checks inside the tabs compare against the `KEY_DISP_*` id constants. This is driven by [designPrefModuleConfig.js](../frontend/src/modules/shared/config/designPrefModuleConfig.js):
 
 The section tabs show the selected section's properties. If the module's list is on "All" or holds several sections, the tab previews the first one, and picking another only changes what the tab shows. The design's list changes only from the input dock. The backend's section sources in `sync_merge.py` (`core_section_sources`, plus `LEGACY_SECTION_SOURCES`) must return each module's section under the role its tab reads: tab 2 and the beam sections read `supported`, tab 0 reads `supporting`, and the cleat and seated angle tabs read `connector`.
 

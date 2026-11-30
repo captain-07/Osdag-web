@@ -78,6 +78,8 @@ Desktop compatibility notes:
 * The desktop calls the shear header plate module `End Plate Connection`; the web module id is `Header Plate Connection`. `parse_osi` maps the desktop name (`DESKTOP_MODULE_NAMES` in `osi_files.py`), so those files open the header plate page.
 * Names that older desktop releases used and the desktop has since renamed (for example `Beam-Beam End Plate Splice`, `Beam Coverplate Connection`, `Struts in Trusses`) are not supported and are rejected as unsupported modules.
 
+The save request carries a project name next to the module id and the content; the backend writes it into the file and names the download `<name>_<module id>.osi`. The frontend takes the name from the form (`project_name` or `name`), else the config's `defaultProjectName`, else the module id. `defaultProjectName` exists on the modules whose historic default differs from their id (for example `Tension Member Bolted Design`), so that the saved files of those modules keep their name.
+
 ---
 
 ## 5.4 Key Translation & Frontend Prefill Normalizer
