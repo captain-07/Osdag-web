@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import { message } from "antd";
 
 /**
@@ -31,10 +31,6 @@ export const DESIGN_STATUS = {
  */
 export const useDesignSubmission = (service, moduleConfig) => {
   const params = useParams();
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
   const location = useLocation();
   // A project page may still be addressed as ?projectId= while the loader moves it to the path.
   const projectId = (() => {
@@ -45,9 +41,6 @@ export const useDesignSubmission = (service, moduleConfig) => {
     }
     return null;
   })();
-<<<<<<< HEAD
-=======
-  const projectId = params.projectId ? parseInt(params.projectId, 10) : null;
   const [designData, setDesignData] = useState({});
   const [designLogs, setDesignLogs] = useState([]);
   const [cadModelPaths, setCadModelPaths] = useState({});

@@ -34,16 +34,7 @@ const buildInitialModalDynamicSrc = (config) =>
     return acc;
   }, {});
 
-const NO_LISTS = {};
-
 export const useModuleForm = (moduleConfig, moduleData, { onStateLoaded } = {}) => {
-<<<<<<< HEAD
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
-=======
-export const useModuleForm = (moduleConfig, moduleData, { onStateLoaded } = {}) => {
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
-=======
->>>>>>> 2efbeba13 (fix: resolve merge conflicts and clean up documentation and code structure)
   const safeModuleData = useMemo(() => moduleData || {}, [moduleData]);
   const onStateLoadedRef = useRef(onStateLoaded);
   onStateLoadedRef.current = onStateLoaded;

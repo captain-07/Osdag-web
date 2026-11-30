@@ -145,15 +145,7 @@ describe("useProjectLoader opening a project", () => {
     expect(view.service.getProject).toHaveBeenCalledTimes(1);
     expect(view.service.getProject).toHaveBeenCalledWith("5", expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(view.result.current.inputs).toMatchObject({ load_shear: "222", bolt_diameter: ["12", "16"] });
-    expect(view.result.current.inputs.connectivity).toBe("Column Web-Beam Web");
-<<<<<<< HEAD
-    expect(view.spies.loadSavedOutputs).toHaveBeenCalledWith(OUTPUTS);
-=======
-=======
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
     expect(view.result.current.extraState.selectedOption).toBe("Column Web-Beam Web");
-=======
->>>>>>> 2efbeba13 (fix: resolve merge conflicts and clean up documentation and code structure)
     expect(view.spies.onLoaded).toHaveBeenCalledTimes(1);
     const [token, state] = view.spies.onLoaded.mock.calls[0];
     expect(token).toMatch(/^project:5:/);
@@ -163,13 +155,6 @@ describe("useProjectLoader opening a project", () => {
       allSelected: expect.any(Object),
       extraState: expect.any(Object),
     });
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
-=======
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
-=======
->>>>>>> 2efbeba13 (fix: resolve merge conflicts and clean up documentation and code structure)
     expect(view.spies.resetCalls).not.toHaveBeenCalled();
   });
 
@@ -202,11 +187,6 @@ describe("useProjectLoader opening a project", () => {
     expect(view.result.current.selectedItems.bolt_diameter).toEqual(["12", "16"]);
   });
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-  it("auto-designs an input-only project without saved outputs", async () => {
-    const view = mount({ projectId: "5", service: { getProject: vi.fn(async () => project(SAVED)) } });
-=======
   it("still auto-designs a project whose saved outputs are empty", async () => {
     const view = mount({ projectId: "5", service: { getProject: vi.fn(async () => project(SAVED, null)) } });
 >>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)

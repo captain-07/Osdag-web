@@ -219,6 +219,13 @@ describe("a safe design", () => {
     expect(updateProject).not.toHaveBeenCalled();
   });
 
+  it("also reads a project id the page still holds in ?projectId=", async () => {
+    const createDesign = vi.fn(async () => ok(safeBody()));
+    const view = setup({ createDesign }, { queryProjectId: "7" });
+    await view.submit();
+    expect(createDesign.mock.calls[0][2].project_id).toBe(7);
+  });
+
   it("sends no project id for an unsaved design", async () => {
     const createDesign = vi.fn(async () => ok(safeBody()));
     const view = setup({ createDesign });

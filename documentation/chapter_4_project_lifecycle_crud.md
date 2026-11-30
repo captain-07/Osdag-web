@@ -102,15 +102,7 @@ Project management endpoints are implemented in [project_api.py](../backend/apps
 ### 3. Retrieve Project Details (`GET /api/projects/<id>/`)
 * **Endpoint:** `GET /api/projects/<id>/`
 * **Permissions:** Authenticated Owner only.
-<<<<<<< HEAD
-<<<<<<< HEAD
-* **Behavior:** Validates that the requesting user's email matches the project's `user_email`. Returns project metadata and `inputs_json`. The frontend applies the inputs, then immediately submits the unified design once; the fresh result supplies outputs, logs, status, CAD files and hover text.
-=======
 * **Behavior:** Validates that the requesting user's email matches the project's `user_email`. Returns full details including `inputs_json` and `outputs_json`. The frontend applies `inputs_json`, then immediately submits the unified design once; the fresh result supplies outputs, logs, status, CAD files and hover text. Stale `outputs_json` is not displayed.
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
-=======
-* **Behavior:** Validates that the requesting user's email matches the project's `user_email`. Returns project metadata and `inputs_json`. The frontend applies the inputs, then immediately submits the unified design once; the fresh result supplies outputs, logs, status, CAD files and hover text.
->>>>>>> 8ce57ffc2 (refactor: remove legacy OsiFile and saved outputs)
 
 ### 4. Update / Save Project (`PUT /api/projects/<id>/`)
 * **Endpoint:** `PUT /api/projects/<id>/`
