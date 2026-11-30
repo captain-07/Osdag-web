@@ -17,6 +17,10 @@ frontend/src/constants/generated/inputSchemas.js comes from the Pydantic design 
 ``input_model``: for every module id the model name and its keys, required or optional, with the kind
 of value each takes (``text``, ``present``, ``int``, ``float``, ``yesNo``, or a ``...List`` of them).
 
+frontend/src/constants/generated/inputSchemas.d.ts declares the types of that file for editors and
+JSDoc: ``FieldKind``, ``ModuleId``, one literal type per module (``InputSchemas``) and helpers such as
+``RequiredKeys<M>``. The frontend has no TypeScript; nothing imports it at run time.
+
 Run from the repository root:
 
     python scripts/gen_core_keys.py
@@ -32,6 +36,7 @@ OUTPUT = GENERATED / "coreKeys.js"
 WEB_OUTPUT = GENERATED / "webKeys.js"
 TABLES_OUTPUT = GENERATED / "designPrefTables.js"
 SCHEMAS_OUTPUT = GENERATED / "inputSchemas.js"
+SCHEMAS_TYPES_OUTPUT = GENERATED / "inputSchemas.d.ts"
 PREFIXES = ("KEY_", "DISP_", "CONN_")
 WEB_PREFIX = "WEB_"
 
@@ -170,6 +175,75 @@ def collect_input_schemas():
     return schemas
 
 
+SCHEMAS_TYPES_HEADER = """\
+// Generated from the design request models (backend/apps/core/schemas/base.py `DesignInput`) by
+// scripts/gen_core_keys.py. Types of inputSchemas.js: the kinds of value, the module ids, and for
+// every module the literal keys it requires and may take, each with its kind.
+// Do not edit by hand; run `python scripts/gen_core_keys.py` to regenerate.
+"""
+
+# Every kind _field_kind can return: the scalar kinds, a List of each scalar, and the whole-value kinds.
+_SCALAR_KINDS = ("float", "int", "number", "present", "text", "yesNo")
+_WHOLE_KINDS = ("intOrList", "textList", "textOrList")
+
+
+def field_kinds():
+    return sorted({*_SCALAR_KINDS, *(kind + "List" for kind in _SCALAR_KINDS), *_WHOLE_KINDS})
+
+
+def _ts_keys(keys, indent):
+    if not keys:
+        return "Record<never, never>"
+    pad = " " * indent
+    lines = [f"{pad}  readonly {json.dumps(key, ensure_ascii=False)}: {json.dumps(kind)};" for key, kind in keys.items()]
+    return "{\n" + "\n".join(lines) + f"\n{pad}}}"
+
+
+def render_schema_types(schemas):
+    kinds = field_kinds()
+    unknown = sorted({kind for schema in schemas.values() for part in ("required", "optional") for kind in schema[part].values()} - set(kinds))
+    if unknown:
+        raise ValueError(f"field kinds missing from field_kinds(): {unknown}")
+    lines = [SCHEMAS_TYPES_HEADER, "/** The kind of value a key takes: `text`, `present`, `int`, `float`, `yesNo`, `number`, or a `...List` of them. */"]
+    lines.append("export type FieldKind =")
+    lines += [f"  | {json.dumps(kind)}" for kind in kinds]
+    lines[-1] += ";"
+    lines += ["", "/** Every module id, the key of `INPUT_SCHEMAS` (the desktop `KEY_DISP_*` name). */", "export type ModuleId ="]
+    lines += [f"  | {json.dumps(module_id, ensure_ascii=False)}" for module_id in schemas]
+    lines[-1] += ";"
+    lines += ["", "/** The keys of one request and the kind of value each takes. */", "export type KeyKinds = { readonly [key: string]: FieldKind };"]
+    lines += ["", "/** One module's request model: its class name, required keys and optional keys. */"]
+    lines += ["export interface InputSchema {", "  readonly model: string;", "  readonly required: KeyKinds;", "  readonly optional: KeyKinds;", "}"]
+    lines += ["", "/** The exported `INPUT_SCHEMAS` constant: one entry per module id, with literal keys and kinds. */", "export interface InputSchemas {"]
+    for module_id, schema in schemas.items():
+        lines.append(f"  readonly {json.dumps(module_id, ensure_ascii=False)}: {{")
+        lines.append(f"    readonly model: {json.dumps(schema['model'])};")
+        lines.append(f"    readonly required: {_ts_keys(schema['required'], 4)};")
+        lines.append(f"    readonly optional: {_ts_keys(schema['optional'], 4)};")
+        lines.append("  };")
+    lines.append("}")
+    lines += ["", "export declare const INPUT_SCHEMAS: InputSchemas;"]
+    lines += [
+        "",
+        "/** The schema of module `M`. */",
+        "export type InputSchemaOf<M extends ModuleId> = InputSchemas[M];",
+        "",
+        "/** Keys the request of module `M` must carry. */",
+        'export type RequiredKeys<M extends ModuleId> = keyof InputSchemas[M]["required"] & string;',
+        "",
+        "/** Keys the request of module `M` may carry. */",
+        'export type OptionalKeys<M extends ModuleId> = keyof InputSchemas[M]["optional"] & string;',
+        "",
+        "/** Every key the request of module `M` can carry. */",
+        "export type InputKeys<M extends ModuleId> = RequiredKeys<M> | OptionalKeys<M>;",
+        "",
+        "/** The kind of value key `K` takes in module `M`. */",
+        "export type KindOf<M extends ModuleId, K extends InputKeys<M>> =",
+        '  K extends RequiredKeys<M> ? InputSchemas[M]["required"][K] : K extends OptionalKeys<M> ? InputSchemas[M]["optional"][K] : never;',
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def render_schemas(schemas):
     body = json.dumps(schemas, indent=2, ensure_ascii=False)
     return f"{SCHEMAS_HEADER}\nexport const INPUT_SCHEMAS = {body};\n"
@@ -201,6 +275,8 @@ def main():
     schemas = collect_input_schemas()
     SCHEMAS_OUTPUT.write_text(render_schemas(schemas), encoding="utf-8", newline="\n")
     print(f"Wrote request schemas of {len(schemas)} modules to {SCHEMAS_OUTPUT.relative_to(ROOT)}")
+    SCHEMAS_TYPES_OUTPUT.write_text(render_schema_types(schemas), encoding="utf-8", newline="\n")
+    print(f"Wrote their types to {SCHEMAS_TYPES_OUTPUT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
