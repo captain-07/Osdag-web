@@ -1,5 +1,7 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyFieldLists } from "../modules/shared/utils/fieldLists";
+import { applyFieldLists, deriveListKeys } from "../modules/shared/utils/fieldLists";
 import { seatedAngleConfig } from "../modules/shearConnection/seatAngle/configs/seatedAngleConfig";
 import { plateGirderConfig } from "../modules/flexuralMember/plateGirder/configs/plateGirderConfig";
 import { MODULES } from "./cases";
@@ -67,5 +69,50 @@ describe("lists derived from the input fields", () => {
     const keys = plateGirderConfig.modalConfig.map((m) => m.key);
     expect(keys).toContain("intermediateStiffenerThicknessValues");
     expect(keys).toContain("longitudinalStiffenerThicknessValues");
+  });
+});
+
+describe("the module data lists the fields read", () => {
+  it("names the data source, the named options and the fallback list of the field type, once each", () => {
+    const config = {
+      inputSections: [
+        {
+          fields: [
+            { key: "bolt_diameter", dataSource: "boltDiameterList", options: "boltDiameterList" },
+            { key: "material", options: "materialList" },
+            { key: "type", options: ["A", "B"] },
+            { key: "connectivity", type: "connectivitySelect" },
+            { key: "profile", type: "sectionProfileList" },
+            { key: "text", type: "text" },
+          ],
+        },
+        {},
+      ],
+    };
+    expect(deriveListKeys(config)).toEqual(["boltDiameterList", "materialList", "connectivityList", "sectionProfileList"]);
+    expect(deriveListKeys({})).toEqual([]);
+  });
+
+  // The names the options endpoints of the backend send, read from their views.
+  const backendListNames = () => {
+    const root = new URL("../../../backend/apps/modules", import.meta.url).pathname;
+    const names = new Set();
+    for (const dir of readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+      const file = join(root, dir.name, "views.py");
+      if (!existsSync(file)) continue;
+      const source = readFileSync(file, "utf8");
+      for (const [, name] of source.matchAll(/'([A-Za-z]+(?:List|Designation))':/g)) names.add(name);
+    }
+    return names;
+  };
+
+  it.each(MODULES.map((module) => [module.name, module.config]))("%s reads only lists its options endpoint sends", (_name, config) => {
+    const sent = backendListNames();
+    expect(sent.size).toBeGreaterThan(20);
+    const explicit = config.inputSections
+      .flatMap((section) => section.fields || [])
+      .flatMap((field) => [field.dataSource, typeof field.options === "string" ? field.options : null])
+      .filter(Boolean);
+    for (const name of explicit) expect(sent, name).toContain(name);
   });
 });

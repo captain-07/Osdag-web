@@ -63,7 +63,7 @@ export const useEngineeringModule = (moduleConfig) => {
   const moduleData = useModuleData(
     getModuleData,
     getOutputLayout,
-    moduleConfig.designType,
+    moduleConfig,
     optionsRefetchKey
   );
   const refetchModuleOptions = useCallback(() => {

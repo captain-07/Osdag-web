@@ -1,14 +1,6 @@
 import Select from 'react-select';
-import { getOptionsForField, toSelectOptions } from '../../utils/fieldOptionUtils';
+import { FALLBACK_LIST_KEYS, getOptionsForField, toSelectOptions } from '../../utils/fieldOptionUtils';
 import { selectBaseProps } from './common';
-
-/**
- * The module list a connectivity or end plate field falls back to when it declares no options.
- */
-const FALLBACK_LIST = {
-  connectivitySelect: 'connectivityList',
-  endPlateSelect: 'endPlateList',
-};
 
 /**
  * A dropdown for the connectivity or the end plate type. Choosing a value stores it, clears the
@@ -18,7 +10,7 @@ export const ListSelectField = ({ field, ctx }) => {
   const { inputs, setInputs, isInputLocked, contextData, extraState, setExtraState, fieldErrors } = ctx;
   let list = getOptionsForField(field, contextData, inputs);
   if (!list || list.length === 0) {
-    list = contextData[FALLBACK_LIST[field.type]] || [];
+    list = contextData[FALLBACK_LIST_KEYS[field.type]] || [];
   }
   const options = toSelectOptions(list);
   const value = options.find((opt) => String(opt.value) === String(inputs[field.key])) || options[0] || null;

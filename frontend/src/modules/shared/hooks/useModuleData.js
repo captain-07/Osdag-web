@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { MODULE_DATA_LIST_KEYS } from "../constants/moduleDataKeys";
+import { deriveListKeys } from "../utils/fieldLists";
 
 const CUSTOM_SECTION_EVENT = "osdag:custom-section-added";
 
@@ -32,12 +32,20 @@ const mergeLocalCustomSections = (data, localCustomSections) => {
 };
 
 /**
- * Data layer for engineering modules.
- * Fetches dropdown/static lists for the given design type.
+ * The module data as it is before the options arrive and when one list is missing from them: an
+ * empty list for each list the module's fields read.
  */
-export const useModuleData = (getModuleData, getOutputLayout, designType, optionsRefetchKey = 0) => {
-  const initialState = MODULE_DATA_LIST_KEYS.reduce((acc, k) => ({ ...acc, [k]: [] }), {});
-  const [baseModuleData, setBaseModuleData] = useState(initialState);
+const emptyLists = (listKeys) => Object.fromEntries(listKeys.map((key) => [key, []]));
+
+/**
+ * Data layer for engineering modules.
+ * Fetches the dropdown/static lists of a module. The module data holds everything the options
+ * endpoint sends, and an empty list for each list the module's input fields read that it does not send.
+ */
+export const useModuleData = (getModuleData, getOutputLayout, moduleConfig, optionsRefetchKey = 0) => {
+  const designType = moduleConfig?.designType;
+  const listKeys = useMemo(() => deriveListKeys(moduleConfig || {}), [moduleConfig]);
+  const [baseModuleData, setBaseModuleData] = useState(() => emptyLists(listKeys));
   const [localCustomSections, setLocalCustomSections] = useState({});
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [emptyOutputLayout, setEmptyOutputLayout] = useState(null);
@@ -64,10 +72,10 @@ export const useModuleData = (getModuleData, getOutputLayout, designType, option
         const result = await getModuleData(designType);
         if (result && result.success && result.data) {
           const data = result.data || {};
-          const next = MODULE_DATA_LIST_KEYS.reduce((acc, camel) => {
-            acc[camel] = data[camel] ?? [];
-            return acc;
-          }, {});
+          const next = { ...data };
+          listKeys.forEach((key) => {
+            next[key] = data[key] ?? [];
+          });
           setBaseModuleData(next);
         }
       } catch (error) {
@@ -78,7 +86,7 @@ export const useModuleData = (getModuleData, getOutputLayout, designType, option
     };
 
     loadModuleData();
-  }, [designType, getModuleData, optionsRefetchKey]);
+  }, [designType, listKeys, getModuleData, optionsRefetchKey]);
 
   // The output dock as it stands before a design. It does not change with the options.
   useEffect(() => {

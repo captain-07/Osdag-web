@@ -1,4 +1,13 @@
 /**
+ * The module list a field of these types falls back to when it declares no options.
+ */
+export const FALLBACK_LIST_KEYS = {
+  connectivitySelect: 'connectivityList',
+  endPlateSelect: 'endPlateList',
+  sectionProfileList: 'sectionProfileList',
+};
+
+/**
  * Resolve raw options for a field from contextData or field config.
  * @param {Object} field - Field config (options, getOptions, type)
  * @param {Object} contextData - Module lists (e.g. beamList, boltDiameterList)
@@ -10,7 +19,7 @@ export function getOptionsForField(field, contextData = {}, inputs = {}) {
   if (Array.isArray(field.options)) return field.options;
   if (typeof field.getOptions === 'function') return field.getOptions(inputs, contextData) || [];
   if (typeof field.options === 'string') return contextData[field.options] ?? [];
-  if (field.type === 'sectionProfileList') return contextData[field.type] ?? contextData.sectionProfileList ?? [];
+  if (field.type === 'sectionProfileList') return contextData[FALLBACK_LIST_KEYS.sectionProfileList] ?? [];
   return [];
 }
 

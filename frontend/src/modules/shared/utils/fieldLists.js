@@ -8,7 +8,12 @@
  * - `modalConfig` has one `{ key, inputKey, dataSource }` entry for each `modalKey` (`dataSource` is
  *   null when the options are computed by the field's `getDynamicDataSource`);
  * - `inputKeyToList` maps each such field's key to its `dataSource`.
+ *
+ * `deriveListKeys` names every module data list the fields read, which is what the module data hook
+ * starts empty.
  */
+
+import { FALLBACK_LIST_KEYS } from './fieldOptionUtils';
 
 const declaredFields = (config) =>
   (config.inputSections || []).flatMap((section) => section.fields || []);
@@ -35,6 +40,22 @@ export const deriveInputKeyToList = (config) =>
       .filter((field) => (field.selectionKey || field.modalKey) && field.dataSource && field.autoFill !== false)
       .map((field) => [field.key, field.dataSource]),
   );
+
+/**
+ * The module data lists the fields of a config read: a field's `dataSource`, its `options` when that
+ * names a list, and the list its type falls back to (`connectivityList` for a connectivity field).
+ */
+export const deriveListKeys = (config) => [
+  ...new Set(
+    declaredFields(config)
+      .flatMap((field) => [
+        field.dataSource,
+        typeof field.options === 'string' ? field.options : null,
+        FALLBACK_LIST_KEYS[field.type],
+      ])
+      .filter(Boolean),
+  ),
+];
 
 /**
  * Give a module config the `selectionConfig`, `modalConfig` and `inputKeyToList` its fields declare.
