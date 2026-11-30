@@ -112,7 +112,7 @@ pre-commit install
 
 ## Design-input keys
 
-A design-input key such as `Bolt.Diameter` is written once, in `osdag_core/Common.py` (`KEY_D`). Everything else imports the constant; never type the string. Keys the core does not have are `WEB_` constants in `backend/apps/core/web_keys.py`, copied to `frontend/src/constants/generated/webKeys.js` by `scripts/gen_core_keys.py`. Backend: `from osdag_core.Common import KEY_D`. Frontend: `import { KEY_D } from ".../constants/generated/coreKeys"`.
+A design-input key such as `Bolt.Diameter` is written once, in `osdag_core/Common.py` (`KEY_D`). Everything else imports the constant; never type the string. Keys the core does not have are `WEB_` constants in `backend/apps/core/web_keys.py`, copied to `frontend/src/constants/generated/webKeys.js` by `scripts/gen_core_keys.py`. The same script writes the rest of `frontend/src/constants/generated/`: `coreKeys.js`, `designPrefTables.js`, `inputSchemas.js` (the keys each request model requires) and `inputSchemas.d.ts` (its TypeScript declarations, used by JSDoc for editor completion). Never edit these by hand: run `python scripts/gen_core_keys.py` after changing `Common.py`, `web_keys.py` or a request model, and commit the result; CI regenerates the directory and fails on any diff. Backend: `from osdag_core.Common import KEY_D`. Frontend: `import { KEY_D } from ".../constants/generated/coreKeys"`.
 
 Two guards enforce this. `backend/apps/core/tests/test_no_inline_keys.py` and the `no-restricted-syntax` block in `frontend/eslint.config.js` fail on a key written as a string. There are no exceptions lists; a file with an inline key fails the check.
 

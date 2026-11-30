@@ -49,6 +49,12 @@ For each module and each payloadParity variant (every connectivity on "All", plu
 
 The check is one way: a declared key the builder never sends is allowed (prefs the builder ignores, `.osi`-only keys). A module without `coreKeys` fails unless it is in `PENDING`, where it shows as a todo; a module that has `coreKeys` but is still in `PENDING` fails, so the list only shrinks.
 
+## Request schemas (`inputSchemas.js` and `inputSchemas.d.ts`)
+
+`scripts/gen_core_keys.py` also writes `src/constants/generated/inputSchemas.js` (per module id, the keys its Pydantic request model requires or allows, with the kind of value each takes) and `inputSchemas.d.ts`, the TypeScript declarations of that file (`ModuleId`, `FieldKind`, `InputSchemas`, `RequiredKeys<M>`, `OptionalKeys<M>`, `KindOf<M, K>`). Regenerate both with `python scripts/gen_core_keys.py` from the repository root (use the backend environment; CI fails on a stale file). The `.d.ts` is only for editors: reference it from JSDoc, as `getInputSchema` in `src/utils/inputSchema.js` does.
+
+`src/test/inputSchemas.test.js` checks the declared map against the schemas: every required key (apart from the Additional Inputs rows the backend fills in) is declared by some field of `coreKeys`, and a field that feeds a required key is not flagged `required: false` unless it is listed in the test's `OPTIONAL_IN_FORM` with a reason. When you declare a new module, the test tells you which required key you left out.
+
 ## How the loader uses it
 
 - A key in the file fills every field that declares it, so a field has to declare each key the desktop file can carry it under, not only the one the builder sends (`load_axial: [KEY_AXIAL, KEY_AXIAL_BP]`: the builder sends `Load.Axial`, the desktop file writes `Load.Axial_Compression`).
