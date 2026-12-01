@@ -60,7 +60,9 @@
       "Model",
       "Beam",
       "Column",
-      "Plate"
+      "Plate",
+      "Bolt",
+      "Weld"
     ]
   }
 }

@@ -45,10 +45,13 @@ def requested_sections(sections: Any) -> Optional[List[str]]:
 # create_cad_model accepts and can build.
 SECTION_MAPPINGS = {
     'shear-connection': {
-        'fin-plate': ['Model', 'Beam', 'Column', 'Plate'],
-        'cleat-angle': ['Model', 'Beam', 'Column', 'cleatAngle'],
-        'header-plate': ['Model', 'Beam', 'Column', 'Plate'],
-        'seated-angle': ['Model', 'Beam', 'Column', 'SeatedAngle'],
+        # The shear connections that weld build a separate Weld part; the cleat and seated
+        # angles are bolted and their adapters return nothing for "Weld". These lists match
+        # the modules' `cadOptions`, so a task call without a list builds the same parts.
+        'fin-plate': ['Model', 'Beam', 'Column', 'Plate', 'Bolt', 'Weld'],
+        'cleat-angle': ['Model', 'Beam', 'Column', 'cleatAngle', 'Bolt'],
+        'header-plate': ['Model', 'Beam', 'Column', 'Plate', 'Bolt', 'Weld'],
+        'seated-angle': ['Model', 'Beam', 'Column', 'SeatedAngle', 'Bolt'],
     },
     'moment-connection': {
         'beam-beam-cover-plate-bolted': ['Model', 'Beam', 'CoverPlate'],
