@@ -23,7 +23,9 @@ const DEFAULT_VIEW_MAPPINGS = {
   "Plate 2": ["Plate 2"],
   "Cover Plate": ["Cover Plate"],
   "Bolts": ["Bolts"],
+  "Bolt": ["Bolt", "Bolts"],
   "Welds": ["Welds"],
+  "Weld": ["Weld", "Welds"],
   // Base Plate
   "Concrete": ["Concrete"],
   "Conc": ["Conc", "Concrete"],

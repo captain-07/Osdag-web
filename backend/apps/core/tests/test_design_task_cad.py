@@ -24,7 +24,7 @@ from osdag_core.design_type.main import Main
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "design_inputs"
 FIN_PLATE = ("shear-connection", "fin-plate", "shear_connection__fin_plate", "osi-fin1")
-FIN_PLATE_SECTIONS = {"Model", "Beam", "Column", "Plate"}
+FIN_PLATE_SECTIONS = {"Model", "Beam", "Column", "Plate", "Bolt", "Weld"}
 
 
 def fixture_inputs(directory, name):
@@ -90,6 +90,10 @@ class RealDesignTests(SimpleTestCase):
         self.assertTrue(result["design_status"])
         self.assertEqual(counter.count, 1)
         self.assertEqual(set(result["files"]), FIN_PLATE_SECTIONS)
+        # The viewer's Plate view looks for the bolts, and the model needs its welds: the
+        # named parts are what it renders once the merged Model mesh is skipped.
+        self.assertIn("Bolt", result["files"])
+        self.assertIn("Weld", result["files"])
         self.assertTrue(result["hover_dict"])
         self.assertNotIn("cad_error", result)
 
@@ -139,6 +143,18 @@ class RealDesignTests(SimpleTestCase):
         self.assertEqual(result["files"], {})
         self.assertEqual(result["hover_dict"], {})
 
+    def test_end_plate_delivers_its_bolts_and_welds_through_the_model_manifest(self):
+        """Loose parts beside the merged Model come from its manifest, not from `sections`."""
+        result = run_task(
+            "moment-connection", "beam-beam-end-plate",
+            fixture_inputs("moment_connection__beam_beam_end_plate", "defaults-all"),
+            sections=["Model", "Beam", "Connector"],
+        )
+        self.assertTrue(result.get("design_status"))
+        self.assertNotIn("cad_error", result)
+        self.assertIn("Bolt", result["files"])
+        self.assertIn("Weld", result["files"])
+
     def test_struts_bolted_builds_the_plate_section_the_ui_offers(self):
         result = run_task(
             "compression-member", "struts-bolted",
@@ -167,6 +183,18 @@ class RealDesignTests(SimpleTestCase):
         for section in FIN_PLATE_SECTIONS:
             stored = Path.cwd() / "file_storage" / "cad_models" / f"{task_id}_{section}.brep"
             self.assertTrue(stored.is_file(), stored)
+
+
+class ShearConnectionDefaultSectionTests(SimpleTestCase):
+    """A task call without a list builds the parts the module's `cadOptions` asks for."""
+
+    def test_the_defaults_keep_the_bolts_and_welds_the_viewer_looks_for(self):
+        for slug in ("fin-plate", "cleat-angle", "header-plate", "seated-angle"):
+            with self.subTest(slug=slug):
+                self.assertIn("Bolt", cad_helpers.get_default_sections("shear-connection", slug))
+        for slug in ("fin-plate", "header-plate"):
+            with self.subTest(slug=slug):
+                self.assertIn("Weld", cad_helpers.get_default_sections("shear-connection", slug))
 
 
 class StubbedServiceTests(SimpleTestCase):

@@ -34,7 +34,7 @@ import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const endPlateConfig = {
   designType: KEY_DISP_HEADERPLATE,
   cameraKey: KEY_DISP_HEADERPLATE,
-  cadOptions: ["Model", "Beam", "Column", "Plate"],
+  cadOptions: ["Model", "Beam", "Column", "Plate", "Bolt", "Weld"],
 
   // IMPROVEMENT: Removed hardcoded defaults for API-driven lists (e.g., beam_section).
   // Defaults should be set dynamically after fetching data to prevent mismatches.

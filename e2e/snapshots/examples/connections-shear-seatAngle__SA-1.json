@@ -37,7 +37,8 @@
       "Model",
       "Beam",
       "Column",
-      "SeatedAngle"
+      "SeatedAngle",
+      "Bolt"
     ]
   }
 }

@@ -112,7 +112,8 @@
       "Model",
       "Beam",
       "Column",
-      "cleatAngle"
+      "cleatAngle",
+      "Bolt"
     ]
   }
 }
