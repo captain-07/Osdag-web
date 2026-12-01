@@ -149,10 +149,17 @@ $Processes = @(
         Title     = 'Osdag-Web Celery'
         Directory = Join-Path $ProjectDir 'backend'
 <<<<<<< HEAD
+<<<<<<< HEAD
         Command   = "$ActivateCommand`n& '$PyLiteral' -m celery -A config worker -Q calculations,reports,celery --pool=solo --concurrency=1 --loglevel=info"
 =======
         Command   = "$ActivateCommand`n& '$PyLiteral' -m celery -A config worker -Q calculations,cad,reports,celery --pool=solo --concurrency=1 --loglevel=info"
 >>>>>>> cefbcdb41 (Update Windows installation guide and setup scripts for improved clarity and functionality)
+=======
+        Command   = "$ActivateCommand`n& '$PyLiteral' -m celery -A config worker -Q calculations,cad,reports,celery --pool=solo --concurrency=1 --loglevel=info"
+=======
+        Command   = "$ActivateCommand`n& '$PyLiteral' -m celery -A config worker -Q calculations,reports,celery --pool=solo --concurrency=1 --loglevel=info"
+>>>>>>> 1d4d788e310ef2dfd01d891e758519463a28a212
+>>>>>>> 312a04f09bc25f526e0ca69d973537ed5ae3049b
     },
     @{
         Title     = $FrontendTitle
