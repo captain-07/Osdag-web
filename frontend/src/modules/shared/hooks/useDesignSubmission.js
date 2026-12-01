@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { message } from "antd";
+import { mapServerFieldErrors } from "../utils/fieldErrors";
+import { validateFormFields } from "../utils/validation";
 
 /**
  * Status state machine types
@@ -68,6 +70,33 @@ export const useDesignSubmission = (service, moduleConfig) => {
     error: null
   });
 
+  // Errors tied to a form field ({ field: message }) and to Additional Inputs rows
+  // ([{ coreKey, field, message, tabId }]); the page shows them next to the inputs.
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [prefErrors, setPrefErrors] = useState([]);
+
+  const clearFieldErrors = () => {
+    setFieldErrors({});
+    setPrefErrors([]);
+  };
+
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  // Shows errors that are all tied to a field: next to the field, plus one toast.
+  const showFieldErrors = (errors, toast, prefRows = []) => {
+    setFieldErrors(errors);
+    setPrefErrors(prefRows);
+    setStatus({ step: DESIGN_STATUS.IDLE, message: '', error: null });
+    setLoading(false);
+    message.error(toast);
+  };
   const submitDesign = async ({
     inputs,
     selectionStates,

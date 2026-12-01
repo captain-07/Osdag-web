@@ -76,7 +76,8 @@ export const EngineeringModule = ({
 
   const {
     output, outputLayout, designSafe, logs, rawCsvData, loading, renderBoolean, modelKey, status, setStatus,
-    screenshotTrigger, setScreenshotTrigger, cadModelPaths, cadRequestId, hoverDict: ctxHoverDict
+    screenshotTrigger, setScreenshotTrigger, cadModelPaths, cadRequestId, hoverDict: ctxHoverDict,
+    fieldErrors, prefErrors, clearFieldError
   } = designStatus;
 
   // The output dock lists the engine's outputs: the latest design's layout, or the module's

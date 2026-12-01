@@ -34,6 +34,8 @@ const buildInitialModalDynamicSrc = (config) =>
     return acc;
   }, {});
 
+const NO_LISTS = {};
+
 export const useModuleForm = (moduleConfig, moduleData, { onStateLoaded } = {}) => {
   const safeModuleData = useMemo(() => moduleData || {}, [moduleData]);
   const onStateLoadedRef = useRef(onStateLoaded);
