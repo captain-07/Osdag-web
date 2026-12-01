@@ -77,19 +77,11 @@ Desktop compatibility notes:
 * The desktop calls the shear header plate module `End Plate Connection`; the web module id is `Header Plate Connection`. `parse_osi` maps the desktop name (`DESKTOP_MODULE_NAMES` in `osi_files.py`), so those files open the header plate page.
 * Names that older desktop releases used and the desktop has since renamed (for example `Beam-Beam End Plate Splice`, `Beam Coverplate Connection`, `Struts in Trusses`) are not supported and are rejected as unsupported modules.
 
-<<<<<<< HEAD
-<<<<<<< HEAD
 The save request carries a project name next to the module id and the content; the backend writes it into the file and names the download `<name>_<module id>.osi`. The frontend takes the name from the form (`project_name` or `name`), else the config's `defaultProjectName`, else the module id. `defaultProjectName` exists on the modules whose historic default differs from their id (for example `Tension Member Bolted Design`), so that the saved files of those modules keep their name.
-=======
+
 ### 3. Validation and Error Handling
 
 The parser rejects JSON envelopes whose version is not `"1.0"`, malformed or non-object JSON, missing or invalid `module_id`, missing `name`, or non-object `inputs`. Flat YAML is rejected when it is not a mapping or does not contain `Module` (after also checking the lowercase `"module"` fallback). Invalid text is reported as `invalid_osi` with HTTP 400; missing upload content is `bad_request`. Upload parsing only deserializes the file: it does not validate the module's engineering inputs. The normal design submission pipeline performs that validation after the frontend hydrates the form and before the unified design task is queued.
->>>>>>> 312a04f09 (docs(osdag): update project design and CAD architecture)
-=======
-### 3. Validation and Error Handling
-
-The parser rejects JSON envelopes whose version is not `"1.0"`, malformed or non-object JSON, missing or invalid `module_id`, missing `name`, or non-object `inputs`. Flat YAML is rejected when it is not a mapping or does not contain `Module` (after also checking the lowercase `"module"` fallback). Invalid text is reported as `invalid_osi` with HTTP 400; missing upload content is `bad_request`. Upload parsing only deserializes the file: it does not validate the module's engineering inputs. The normal design submission pipeline performs that validation after the frontend hydrates the form and before the unified design task is queued.
->>>>>>> 312a04f09bc25f526e0ca69d973537ed5ae3049b
 
 ---
 

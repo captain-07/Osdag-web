@@ -72,7 +72,7 @@ describe("endpoint paths", () => {
     const allowed = new Map([["homepage/components/Header.jsx", ["/api/open-osi/"]]]);
     const found = [];
     for (const path of sourceFiles(SRC)) {
-      const name = relative(SRC, path);
+      const name = relative(SRC, path).replaceAll("\\", "/");
       if (name === "datasources/endpoints.js") continue;
       const source = readFileSync(path, "utf8");
       for (const [literal] of source.matchAll(/["'`]\/?api\/[^"'`]*/g)) {

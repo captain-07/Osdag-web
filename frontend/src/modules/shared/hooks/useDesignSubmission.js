@@ -1,15 +1,8 @@
 import { useState } from "react";
 import { useLocation, useParams } from "react-router";
 import { message } from "antd";
-<<<<<<< HEAD
-<<<<<<< HEAD
-import { toDesignDictionary } from "../utils/osiSave";
 import { mapServerFieldErrors } from "../utils/fieldErrors";
 import { validateFormFields } from "../utils/validation";
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 312a04f09bc25f526e0ca69d973537ed5ae3049b
 
 /**
  * Status state machine types
@@ -77,8 +70,6 @@ export const useDesignSubmission = (service, moduleConfig) => {
     error: null
   });
 
-<<<<<<< HEAD
-<<<<<<< HEAD
   // Errors tied to a form field ({ field: message }) and to Additional Inputs rows
   // ([{ coreKey, field, message, tabId }]); the page shows them next to the inputs.
   const [fieldErrors, setFieldErrors] = useState({});
@@ -106,27 +97,6 @@ export const useDesignSubmission = (service, moduleConfig) => {
     setLoading(false);
     message.error(toast);
   };
-
-  // Cleanup/Flush pending save on unmount
-  useEffect(() => {
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-      if (pendingSaveRef.current && projectId && service.updateProject) {
-        service.updateProject(projectId, pendingSaveRef.current).catch(err => {
-          if (import.meta.env.DEV) {
-            console.error('[useDesignSubmission] Failed to save outputs on unmount:', err);
-          }
-        });
-      }
-    };
-  }, [projectId, service]);
-
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 312a04f09bc25f526e0ca69d973537ed5ae3049b
   const submitDesign = async ({
     inputs,
     selectionStates,

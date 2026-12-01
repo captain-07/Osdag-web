@@ -153,36 +153,7 @@ export const useEngineeringService = () => {
     }
   }, [apiCall]);
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-  /**
-   * Update project
-   * @param {number} projectId - Project ID
-   * @param {Object} data - Project data to update
-   * @returns {Promise<{success: boolean, error?: string}>}
-   */
-  const updateProject = useCallback(async (projectId, data) => {
-    try {
-      const response = await apiCall(PROJECTS.detail(projectId), {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      });
 
-      const result = await response.json();
-      if (result.success) {
-        return { success: true };
-      } else {
-        return { success: false, error: result.error || 'Failed to update project' };
-      }
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  }, [apiCall]);
-
-=======
->>>>>>> 76860089e (Implement design submission with project ID handling and remove delayed saves)
-=======
->>>>>>> 312a04f09bc25f526e0ca69d973537ed5ae3049b
   // ===================================================================
   // 5. OSI FILES - OSI file generation
   // ===================================================================

@@ -145,14 +145,7 @@ describe("useProjectLoader opening a project", () => {
     expect(view.service.getProject).toHaveBeenCalledTimes(1);
     expect(view.service.getProject).toHaveBeenCalledWith("5", expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(view.result.current.inputs).toMatchObject({ load_shear: "222", bolt_diameter: ["12", "16"] });
-<<<<<<< HEAD
-<<<<<<< HEAD
     expect(view.result.current.inputs.connectivity).toBe("Column Web-Beam Web");
-    expect(view.spies.loadSavedOutputs).toHaveBeenCalledWith(OUTPUTS);
-=======
-=======
->>>>>>> 312a04f09bc25f526e0ca69d973537ed5ae3049b
-    expect(view.result.current.extraState.selectedOption).toBe("Column Web-Beam Web");
     expect(view.spies.onLoaded).toHaveBeenCalledTimes(1);
     const [token, state] = view.spies.onLoaded.mock.calls[0];
     expect(token).toMatch(/^project:5:/);
@@ -162,10 +155,6 @@ describe("useProjectLoader opening a project", () => {
       allSelected: expect.any(Object),
       extraState: expect.any(Object),
     });
-<<<<<<< HEAD
->>>>>>> 71201c190 (feat: Implement auto-design functionality on .osi file load and enhance project input handling)
-=======
->>>>>>> 312a04f09bc25f526e0ca69d973537ed5ae3049b
     expect(view.spies.resetCalls).not.toHaveBeenCalled();
   });
 

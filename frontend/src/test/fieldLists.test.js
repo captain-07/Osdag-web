@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { applyFieldLists, deriveListKeys } from "../modules/shared/utils/fieldLists";
 import { seatedAngleConfig } from "../modules/shearConnection/seatAngle/configs/seatedAngleConfig";
@@ -95,7 +96,7 @@ describe("the module data lists the fields read", () => {
 
   // The names the options endpoints of the backend send, read from their views.
   const backendListNames = () => {
-    const root = new URL("../../../backend/apps/modules", import.meta.url).pathname;
+    const root = fileURLToPath(new URL("../../../backend/apps/modules", import.meta.url));
     const names = new Set();
     for (const dir of readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
       const file = join(root, dir.name, "views.py");
