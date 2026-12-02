@@ -1,8 +1,8 @@
 /**
- * Every section a module asks the backend to build must be renderable, and the connections
- * that build bolts and welds as separate parts must keep asking for them: the Model mesh is
- * skipped whenever named parts exist, so a part that is not requested never reaches the
- * viewer.
+ * The viewer builds the Model view from named parts and hides the merged Model mesh whenever
+ * named parts exist. Bolt and Weld have no button of their own; the views pull them in
+ * through viewMappings. A part that the backend does not build therefore has to be caught by
+ * the build-list contract in cadSectionContract.test.js, not by an extra cad option.
  */
 import { describe, expect, it } from "vitest";
 
@@ -20,19 +20,16 @@ describe("CAD view parts", () => {
     }
   });
 
-  it("requests the bolt and weld parts of the welded shear connections", () => {
-    for (const name of ["fin plate", "header plate"]) {
-      expect(configOf(name).cadOptions).toEqual(expect.arrayContaining(["Bolt", "Weld"]));
-    }
-    for (const name of ["cleat angle", "seated angle"]) {
-      expect(configOf(name).cadOptions).toContain("Bolt");
+  it("keeps bolt and weld off the shear connection buttons", () => {
+    for (const name of ["fin plate", "header plate", "cleat angle", "seated angle"]) {
+      expect(configOf(name).cadOptions, name).not.toContain("Bolt");
+      expect(configOf(name).cadOptions, name).not.toContain("Weld");
     }
   });
 
-  it("shows the bolts of a fin plate with the plate view", () => {
+  it("shows the bolts and welds of a fin plate through the Model and Plate views", () => {
     const shouldShowPart = createViewMapper(configOf("fin plate"));
     expect(shouldShowPart("Bolt", ["Plate"])).toBe(true);
-    expect(shouldShowPart("Weld", ["Weld"])).toBe(true);
     expect(shouldShowPart("Weld", ["Model"])).toBe(true);
     expect(shouldShowPart("Beam", ["Plate"])).toBe(false);
   });

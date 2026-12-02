@@ -36,7 +36,7 @@ import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const seatedAngleConfig = {
   designType: KEY_DISP_SEATED_ANGLE,
   cameraKey: "SeatedAngle",
-  cadOptions: ["Model", "Beam", "Column", "SeatedAngle", "Bolt"],
+  cadOptions: ["Model", "Beam", "Column", "SeatedAngle"],
   
   defaultInputs: {
     // See finPlateConfig.js's identical comment on why this stays hardcoded

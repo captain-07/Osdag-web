@@ -6,7 +6,6 @@ calculated, so the design is not calculated again for the 3D model.
 """
 import logging
 import os
-import re
 import uuid
 import base64
 import json as json_module
@@ -15,39 +14,16 @@ from osdag_core.Common import KEY_D, KEY_GRD
 
 logger = logging.getLogger(__name__)
 
-# Names sent by the frontend's `cadOptions`. Only plain section names are accepted; an
-# adapter still rejects any name it cannot build.
-SECTION_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 _-]{0,63}$")
-MAX_CAD_SECTIONS = 32
-
-
-def requested_sections(sections: Any) -> Optional[List[str]]:
-    """Normalize a client-supplied sections list, or None when there is no usable list.
-
-    The design request carries the module's `cadOptions` here, so the frontend list is what
-    decides which CAD sections get built. A malformed value falls back to the module's
-    defaults rather than being passed on to the CAD adapters.
-    """
-    if not isinstance(sections, list):
-        return None
-    cleaned = []
-    for item in sections[:MAX_CAD_SECTIONS]:
-        if not isinstance(item, str):
-            continue
-        name = item.strip()
-        if SECTION_NAME_PATTERN.fullmatch(name) and name not in cleaned:
-            cleaned.append(name)
-    return cleaned or None
-
-
-# Fallback sections for direct task calls that carry no client list. The live design path
-# uses the `sections` sent by the frontend. Every name here must be one the module's
-# create_cad_model accepts and can build.
+# Sections to build for each module/submodule. Every name here must be one the module's
+# create_cad_model accepts and can build. The frontend's `cadOptions` are only the viewer's
+# buttons; these lists decide what the design task builds. The shear connections list Bolt
+# and Weld because their adapters write no parts manifest, so the viewer can only show parts
+# that were built as sections.
 SECTION_MAPPINGS = {
     'shear-connection': {
         # The shear connections that weld build a separate Weld part; the cleat and seated
-        # angles are bolted and their adapters return nothing for "Weld". These lists match
-        # the modules' `cadOptions`, so a task call without a list builds the same parts.
+        # angles are bolted and their adapters return nothing for "Weld". Bolt and Weld have
+        # no viewer button of their own, so these lists add them beyond `cadOptions`.
         'fin-plate': ['Model', 'Beam', 'Column', 'Plate', 'Bolt', 'Weld'],
         'cleat-angle': ['Model', 'Beam', 'Column', 'cleatAngle', 'Bolt'],
         'header-plate': ['Model', 'Beam', 'Column', 'Plate', 'Bolt', 'Weld'],

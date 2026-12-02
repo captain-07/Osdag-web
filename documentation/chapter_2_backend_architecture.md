@@ -51,7 +51,7 @@ sequenceDiagram
     participant T as run_design_calculation_task
     participant WS as task WebSocket
 
-    UI->>API: inputs + project_id + cadOptions
+    UI->>API: inputs + project_id
     API->>API: validate inputs, save owned project inputs
     API->>Q: enqueue one design+CAD task
     Q->>T: run once
@@ -84,8 +84,7 @@ Celery tasks are defined in `backend/apps/core/tasks.py`. They invoke the corres
 ```python
 @shared_task(bind=True)
 def run_design_calculation_task(self, module_name, submodule_slug, inputs,
-                                project_id=None, user_email=None, user_id=None,
-                                sections=None):
+                                project_id=None, user_email=None, user_id=None):
     ServiceClass = get_service_class(module_name, submodule_slug)
     with user_rows(user_id):
         WebMainRegistry.start_recording()
@@ -109,14 +108,14 @@ def run_design_calculation_task(self, module_name, submodule_slug, inputs,
 
         result['output_layout'] = build_output_layout(solver, result['design_status'], inputs)
         _publish_design_ready(self.request.id, dict(result))       # outputs go out first
-        build_sections = requested_sections(sections) or get_default_sections(module_name, submodule_slug)
+        build_sections = get_default_sections(module_name, submodule_slug)
         cad = generate_cad_models(ServiceClass, inputs, module=solver,
                                   sections=build_sections, session_id=self.request.id)
         result.update(files=cad['files'], hover_dict=cad['hover_dict'], warnings=cad['warnings'])
     return result
 ```
 
-**One task for design and 3D model.** `run_design_calculation_task` calculates the design once and builds every CAD section and the hover text from the solved module it recorded, as the desktop app does with its `main` object. The `sections` field of the design request carries the frontend module config's `cadOptions`; `trigger_async_design` validates it as a short list of plain section names and the task uses it for generation. `get_default_sections` remains only as a fallback for task calls without that field. The result holds the service's outputs and `raw_csv`, plus `logs`, `design_status`, `output_layout`, `files`, `hover_dict`, `warnings`, `request_id` and `cad_error` when needed. All of it is JSON-serialisable: the OpenCascade module itself never leaves the worker. CAD files are built only after the safety gate; for an unsafe or failed design the result still holds outputs and logs, but `files`/`hover_dict`/`warnings` stay empty. If building the model raises, the design results are still returned with `cad_error`. There is no separate CAD task or `/cad/` endpoint.
+**One task for design and 3D model.** `run_design_calculation_task` calculates the design once and builds every CAD section and the hover text from the solved module it recorded, as the desktop app does with its `main` object. The backend owns the build list: `get_default_sections` returns the module's `SECTION_MAPPINGS` entry, and every name there must be one the adapter accepts and can build. The frontend's `cadOptions` is only the viewer's button list and is not sent on the request; it differs from the build list because `Bolt` and `Weld` have no button and are pulled into the views by `viewMappings.js`. The result holds the service's outputs and `raw_csv`, plus `logs`, `design_status`, `output_layout`, `files`, `hover_dict`, `warnings`, `request_id` and `cad_error` when needed. All of it is JSON-serialisable: the OpenCascade module itself never leaves the worker. CAD files are built only after the safety gate; for an unsafe or failed design the result still holds outputs and logs, but `files`/`hover_dict`/`warnings` stay empty. If building the model raises, the design results are still returned with `cad_error`. There is no separate CAD task or `/cad/` endpoint.
 
 * **The solved module.** `WebMainRegistry` records every `Main` constructed while `calculate` runs. `_solved_module` takes the last recorded one that has a `design_status`. Moment connection services used to build a throwaway module before `generate_output` built the real one; that extra solve was removed so each module solves once.
 * **Sharing one module.** `create_cad_model(input_values, section, session, export_formats=None, module=None)` in each adapter, and `get_cad_model(inputs, section, session, module=None)` in each service, build from `module` when it is given and recalculate with `create_from_input` when it is not. The design task always passes the solved module, so sections share it without changing geometry (STL output of each section is identical to the old one-module-per-section output). CAD export passes `request_id` and reuses the BREP written by that run; it only regenerates when the stored BREP is missing. Report image generation uses the module it just solved for LaTeX output, and falls back to generating CAD files only if the headless display renderer fails.
