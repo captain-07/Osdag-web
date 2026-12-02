@@ -31,10 +31,8 @@ def fixture_inputs(directory, name):
     return json.loads((FIXTURES_DIR / directory / f"{name}.json").read_text(encoding="utf-8"))["inputs"]
 
 
-def run_task(module_name, submodule_slug, inputs, task_id=None, sections=None):
+def run_task(module_name, submodule_slug, inputs, task_id=None):
     kwargs = {"module_name": module_name, "submodule_slug": submodule_slug, "inputs": inputs}
-    if sections is not None:
-        kwargs["sections"] = sections
     result = run_design_calculation_task.apply(kwargs=kwargs, task_id=task_id)
     return result.get()
 
@@ -144,11 +142,10 @@ class RealDesignTests(SimpleTestCase):
         self.assertEqual(result["hover_dict"], {})
 
     def test_end_plate_delivers_its_bolts_and_welds_through_the_model_manifest(self):
-        """Loose parts beside the merged Model come from its manifest, not from `sections`."""
+        """Loose parts beside the merged Model come from its manifest, not from a section list."""
         result = run_task(
             "moment-connection", "beam-beam-end-plate",
             fixture_inputs("moment_connection__beam_beam_end_plate", "defaults-all"),
-            sections=["Model", "Beam", "Connector"],
         )
         self.assertTrue(result.get("design_status"))
         self.assertNotIn("cad_error", result)
@@ -159,7 +156,6 @@ class RealDesignTests(SimpleTestCase):
         result = run_task(
             "compression-member", "struts-bolted",
             fixture_inputs("compression_member__struts_bolted", "defaults-all"),
-            sections=["Model", "Member", "Plate"],
         )
         self.assertTrue(result.get("design_status"))
         self.assertNotIn("cad_error", result)
@@ -170,7 +166,6 @@ class RealDesignTests(SimpleTestCase):
         result = run_task(
             "tension-member", "bolted",
             fixture_inputs("tension_member__bolted", "defaults-all"),
-            sections=["Model", "Member", "Plate"],
         )
         self.assertNotIn("Endplate", result["files"])
         self.assertFalse(any(w.get("section") == "Endplate" for w in result["warnings"]))
@@ -186,7 +181,7 @@ class RealDesignTests(SimpleTestCase):
 
 
 class ShearConnectionDefaultSectionTests(SimpleTestCase):
-    """A task call without a list builds the parts the module's `cadOptions` asks for."""
+    """The module's own build list keeps the parts the viewer looks for."""
 
     def test_the_defaults_keep_the_bolts_and_welds_the_viewer_looks_for(self):
         for slug in ("fin-plate", "cleat-angle", "header-plate", "seated-angle"):
@@ -223,12 +218,6 @@ class StubbedServiceTests(SimpleTestCase):
         self.assertEqual(result["files"], cad["files"])
         self.assertEqual(result["hover_dict"], cad["hover_dict"])
         self.assertEqual(result["warnings"], cad["warnings"])
-
-    def test_client_sections_override_the_defaults(self):
-        cad = {"files": {"Model": "data:x"}, "hover_dict": {}, "warnings": []}
-        with patch.object(cad_helpers, "generate_cad_models", return_value=cad) as generate:
-            run_task("shear-connection", "fin-plate", {}, sections=["Model", "Plate"])
-        self.assertEqual(generate.call_args.kwargs["sections"], ["Model", "Plate"])
 
     def test_unsafe_design_builds_no_cad(self):
         FakeService.design_status = False

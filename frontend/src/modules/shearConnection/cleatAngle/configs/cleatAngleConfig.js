@@ -34,7 +34,7 @@ import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const cleatAngleConfig = {
   designType: KEY_DISP_CLEATANGLE,
   cameraKey: "CleatAngle",
-  cadOptions: ["Model", "Beam", "Column", "cleatAngle", "Bolt"],
+  cadOptions: ["Model", "Beam", "Column", "CleatAngle"],
 
   defaultInputs: {
     // See finPlateConfig.js's identical comment on why this stays hardcoded

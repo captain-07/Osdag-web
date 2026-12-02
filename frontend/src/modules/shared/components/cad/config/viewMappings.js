@@ -4,7 +4,7 @@
  */
 
 // Default view-to-part mappings
-const DEFAULT_VIEW_MAPPINGS = {
+export const DEFAULT_VIEW_MAPPINGS = {
   "Model": "all",  // Show all parts when Model is selected
   "Beam": ["Beam"],
   "Column": ["Column"],
@@ -12,8 +12,6 @@ const DEFAULT_VIEW_MAPPINGS = {
   "Plate": ["Plate", "Bolt", "Bolts", "Connector"],
   "Connector": ["Connector", "cleatAngle", "SeatedAngle", "EndPlate", "Bolt", "Bolts", "Weld", "Welds"],
   "CleatAngle": ["cleatAngle", "Bolt", "Bolts"],
-  // The cleat-angle config uses the backend's spelling as its section key.
-  "cleatAngle": ["cleatAngle", "Bolt", "Bolts"],
   "SeatedAngle": ["SeatedAngle", "Bolt", "Bolts"],
   "EndPlate": ["EndPlate", "Connector", "Bolt", "Bolts", "Weld", "Welds"],
   "Member": ["Member"],
@@ -23,9 +21,7 @@ const DEFAULT_VIEW_MAPPINGS = {
   "Plate 2": ["Plate 2"],
   "Cover Plate": ["Cover Plate"],
   "Bolts": ["Bolts"],
-  "Bolt": ["Bolt", "Bolts"],
   "Welds": ["Welds"],
-  "Weld": ["Weld", "Welds"],
   // Base Plate
   "Concrete": ["Concrete"],
   "Conc": ["Conc", "Concrete"],

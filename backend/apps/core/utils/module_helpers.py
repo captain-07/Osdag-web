@@ -155,7 +155,6 @@ from apps.core.tasks import run_design_calculation_task, run_report_generation_t
 from apps.core.design_dictionary import fill_request_prefs
 from apps.core.osdag_overrides import unknown_material_error, user_id_from_request
 from apps.core.utils.api_errors import error_response
-from apps.core.utils.cad_helpers import MAX_CAD_SECTIONS, SECTION_NAME_PATTERN, requested_sections
 
 
 def _unknown_material_response(inputs, user_id):
@@ -202,29 +201,6 @@ def trigger_async_design(module_name: str, submodule_slug: str, ServiceClass, re
     if project_error is not None:
         return project_error
 
-    # The frontend sends its `cadOptions` as `sections`; these decide which CAD parts the
-    # single design+CAD task builds. Reject a malformed list here, not inside the task.
-    raw_sections = request.data.get('sections')
-    sections = None
-    if raw_sections is not None:
-        if (
-            not isinstance(raw_sections, list)
-            or not raw_sections
-            or len(raw_sections) > MAX_CAD_SECTIONS
-            or any(
-                not isinstance(item, str) or not SECTION_NAME_PATTERN.fullmatch(item.strip())
-                for item in raw_sections
-            )
-        ):
-            return error_response(
-                'bad_request',
-                'sections must be a list of CAD section names',
-                status.HTTP_400_BAD_REQUEST,
-                fields={'sections': 'Expected a non-empty list of section names'},
-                success=False,
-            )
-        sections = requested_sections(raw_sections)
-
     # A bad request is a 400 here, with every bad key in `fields`, not a failed task later.
     input_model = getattr(ServiceClass, 'input_model', None)
     if input_model is not None:
@@ -265,7 +241,6 @@ def trigger_async_design(module_name: str, submodule_slug: str, ServiceClass, re
         project_id=project_id if not context.get('is_guest') else None,
         user_email=context.get('user_email'),
         user_id=user_id,
-        sections=sections,
     )
     
     response_data = {

@@ -35,7 +35,7 @@ import { applyFieldLists } from "../../../shared/utils/fieldLists";
 export const finPlateConfig = {
   designType: KEY_DISP_FINPLATE,
   cameraKey: KEY_DISP_FINPLATE,
-  cadOptions: ["Model", "Beam", "Column", "Plate", "Bolt", "Weld"],
+  cadOptions: ["Model", "Beam", "Column", "Plate"],
 
   defaultInputs: {
    connectivity: CONN_CFBW,

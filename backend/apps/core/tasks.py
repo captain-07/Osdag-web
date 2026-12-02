@@ -102,13 +102,13 @@ def _publish_design_ready(task_id, result):
 
 
 @shared_task(bind=True)
-def run_design_calculation_task(self, module_name: str, submodule_slug: str, inputs: dict, project_id=None, user_email=None, user_id=None, sections=None):
+def run_design_calculation_task(self, module_name: str, submodule_slug: str, inputs: dict, project_id=None, user_email=None, user_id=None):
     """
     Celery task to run the design calculation and build its 3D model.
 
     The design is calculated once. When it is safe, every CAD section and the hover
-    text are built from that same solved module, as the desktop app does. `sections`
-    is the frontend's `cadOptions`; without it the module's fallback list is used.
+    text are built from that same solved module, as the desktop app does. The module's
+    build list in `SECTION_MAPPINGS` decides which sections are built.
     The result holds the design outputs and logs plus the CAD files, so it is complete
     on its own; the outputs are also sent over the task's WebSocket group as soon as
     they exist.
@@ -122,7 +122,7 @@ def run_design_calculation_task(self, module_name: str, submodule_slug: str, inp
     from apps.core.design_dictionary import fill_request_prefs
     from apps.core.main_registry import WebMainRegistry
     from apps.core.osdag_overrides import user_rows
-    from apps.core.utils.cad_helpers import generate_cad_models, get_default_sections, requested_sections
+    from apps.core.utils.cad_helpers import generate_cad_models, get_default_sections
 
     with user_rows(user_id):
         WebMainRegistry.start_recording()
@@ -195,7 +195,7 @@ def run_design_calculation_task(self, module_name: str, submodule_slug: str, inp
             return result
 
         try:
-            build_sections = requested_sections(sections) or get_default_sections(module_name, submodule_slug)
+            build_sections = get_default_sections(module_name, submodule_slug)
             cad = generate_cad_models(
                 service_class=ServiceClass,
                 inputs=inputs,

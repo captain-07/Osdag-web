@@ -81,7 +81,7 @@ Welcome to the comprehensive Osdag-Web developer documentation. This index serve
 * **9.1 Three.js & React Three Fiber (R3F) Integration:** Viewport canvas, lighting rig, camera action dispatcher, OrbitControls, and ViewCube.
 * **9.2 SceneManager Architecture:** Base64 STL loading and text OBJ parsing (models arrive in the design result), and geometry unmount memory disposal.
 * **9.3 Part Customization & Mapping:** Styling color configuration, depth priority render orders, and active-view filters.
-* **9.4 Module-Specific CAD Option Specifications:** Mapping tables for config-declared cadOptions selection lists for all modules.
+* **9.4 Module-Specific CAD Option Specifications:** Mapping tables for the modules' viewer-only `cadOptions` buttons and the backend-owned CAD build lists.
 * **9.5 SmartPart & Performance Optimization:** Edge geometry memoization, raycast state separation, and material optimization to maintain 60 FPS.
 * **9.6 3D Component Hover & Tooltips:** Semantic part name aliasing, coordinate translation, and key variations fallback loops.
 * **9.7 Observations & Areas of Improvement:** Analysis of WebGL context loss recovery and pointer event race hazards.
