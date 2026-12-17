@@ -67,6 +67,6 @@ class FakeAuthProvider(AuthProvider):
         return identity
 
     def delete_user(self, subject: str) -> None:
-        if type(self).delete_error is not None:
-            raise type(self).delete_error
+        if self.delete_error is not None:
+            raise self.delete_error
         type(self).deleted_subjects.append(subject)
