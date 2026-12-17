@@ -1,0 +1,15 @@
+# Gitleaks configuration.
+#
+# The Firebase web configuration is public client-side config, and the key below
+# was already committed on the base branch in frontend/src/Auth/firebase.js
+# before it moved to frontend/src/services/auth/firebase.js. Allowlisting this
+# exact public key keeps the moved file from being reported again without
+# hiding any other credential.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Pre-existing public Firebase web API key (client-side config)"
+regexes = [
+  '''AIzaSyA7jWyaZrnUW-bUvPO3rUemcGodEOLTsfg''',
+]
