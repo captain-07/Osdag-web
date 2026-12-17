@@ -125,7 +125,7 @@ stay as they are and turns red when the behaviour changes (fixed or worse):
   * Design clicked and nothing happens (no request, no message), about 2 loads in 100: the helper
     clicks once more after 10 seconds and records an annotation.
 * Some desktop design examples (base plate, cover plates) ship with empty loads, so Design refuses
-  with "Please fill in ..."; the message is what `snapshots/examples/` records for them.
+  and the validation toast it shows is what `snapshots/examples/` records for them.
 
 ## What it cannot cover
 

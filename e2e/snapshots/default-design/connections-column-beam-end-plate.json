@@ -76,12 +76,6 @@
       "Member.Supporting_Section.Material": "E 165 (Fe 290)",
       "Module": "Beam-to-Column End Plate Connection",
       "Weld.Type": "Groove Weld"
-    },
-    "sections": [
-      "Model",
-      "Beam",
-      "Column",
-      "Connector"
-    ]
+    }
   }
 }

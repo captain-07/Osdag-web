@@ -55,14 +55,6 @@
       "Module": "Fin Plate Connection",
       "Weld.Fab": "Shop Weld",
       "Weld.Material_Grade_OverWrite": "410"
-    },
-    "sections": [
-      "Model",
-      "Beam",
-      "Column",
-      "Plate",
-      "Bolt",
-      "Weld"
-    ]
+    }
   }
 }

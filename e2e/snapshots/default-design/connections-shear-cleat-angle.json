@@ -248,13 +248,6 @@
       "Member.Supporting_Section.Designation": "HB 150",
       "Member.Supporting_Section.Material": "E 250 (Fe 410 W)A",
       "Module": "Cleat Angle Connection"
-    },
-    "sections": [
-      "Model",
-      "Beam",
-      "Column",
-      "cleatAngle",
-      "Bolt"
-    ]
+    }
   }
 }

@@ -84,7 +84,7 @@ for (const example of examples) {
     expect(await loadOsi(page, example.file)).toBe(200);
     const rows = await readDock(page);
     expect(rows.length).toBeGreaterThan(0);
-    // The desktop ships some examples with empty loads: Design then refuses, and the message is what is recorded.
+    // The desktop ships some examples with empty loads: Design then refuses and the toast message is what is recorded.
     const outcome = page.__autoDesignResult;
     expect(outcome, 'the loaded example submitted Design automatically').toBeTruthy();
     const name = `${slugOf(example.module)}__${path.basename(example.name, '.osi')}`;

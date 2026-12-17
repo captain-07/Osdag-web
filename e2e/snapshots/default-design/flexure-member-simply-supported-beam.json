@@ -421,9 +421,6 @@
       "Module": "Flexural Members - Simply Supported",
       "Torsion.restraint": "Fully Restrained",
       "Warping.restraint": "Both flanges fully restrained"
-    },
-    "sections": [
-      "Model"
-    ]
+    }
   }
 }

@@ -20,7 +20,7 @@ export const openModule = async (page, module) => {
   await expect(designButton(page)).toBeEnabled();
   await expect(page.getByText('Loading Module...')).toHaveCount(0);
   // The defaults of some fields (plate thicknesses, a bolt type) are filled in a moment after the
-  // form is shown; Design clicked before that is refused ("Please fill in ...") or reads "Select...".
+  // form is shown; Design clicked before that is refused by validation or reads "Select...".
   // They must all be filled soon after the load, with no reload.
   const emptyFields = async () => (await readDock(page)).filter((row) => row.label && (row.value === '' || /^Select/.test(row.value))).map((row) => row.label);
   await expect.poll(emptyFields, { message: 'dock fields still empty', timeout: 8_000 }).toEqual([]);
@@ -42,17 +42,20 @@ export const readDock = (page) => page.getByTestId('input-dock').evaluate((dock)
 
 const isDesignRequest = (request) => request.method() === 'POST' && /\/design\/$/.test(new URL(request.url()).pathname);
 
+// Client validation shows one message for a single empty field, or a summary for several.
+const VALIDATION_TOAST = /^(Please fill in|Please correct the \d+ highlighted fields\.)/;
+
 /**
  * Like clickDesign, for inputs that may be incomplete (a desktop example ships with empty loads):
- * returns { request } when the page sent the Design request, or { validation } with the message
- * when it refused to ("Please fill in the Shear Force(kN) field.").
+ * returns { request } when the page sent the Design request, or { validation } with the toast
+ * when it refused to ("Please correct the 2 highlighted fields.").
  *
  * Now and then (about 2 in 100 loads) the click does nothing: no request and no message. A user
  * would click again, so the click is repeated once after 10 seconds, and the retry is recorded as
  * a test annotation (see README, "Known bugs").
  */
 export const clickDesignOrValidation = async (page) => {
-  const validation = page.getByText(/^Please fill in/).first();
+  const validation = page.getByText(VALIDATION_TOAST).first();
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const requestPromise = page.waitForRequest(isDesignRequest, { timeout: 10_000 });
     const outcome = Promise.race([
@@ -127,7 +130,7 @@ export const loadOsi = async (page, filePath) => {
   const loaded = page.waitForResponse((response) => /\/open-osi|\/osi/i.test(response.url()) && response.request().method() === 'POST');
   // Opening a .osi now runs Design automatically: capture that outcome instead of racing it.
   const autoRequest = page.waitForRequest(isDesignRequest, { timeout: 10_000 });
-  const validation = page.getByText(/^Please fill in/).first();
+  const validation = page.getByText(VALIDATION_TOAST).first();
   const autoValidation = validation.waitFor({ state: 'visible', timeout: 10_000 }).then(async () => (await validation.innerText()).trim());
   await chooser.setFiles(filePath);
   const response = await loaded;
